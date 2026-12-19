@@ -57,6 +57,13 @@ python scripts/fetch_page.py <url> --render --screenshots shots/ --out report.js
 # 体检与画廊
 python scripts/validate.py
 python scripts/gallery.py
+
+# 项目设计系统体检（检查 MASTER / tokens / 页面继承 / 卡片引用）
+python scripts/validate_project.py <项目根目录>
+
+# 引用完整性审计（文件引用、markdown 链接、脚本语法、画廊新鲜度、评测用例）
+python scripts/audit_refs.py
+python scripts/audit_refs.py --vendor-drift   # 额外对比 vendor 快照与已安装 Skill 的漂移
 ```
 
 ## 卡片体系
@@ -97,14 +104,21 @@ skinbone/
 │   ├── taste.md                # 口味档案与雷区
 │   ├── anti-patterns.md        # 反例库
 │   ├── style-library.md        # 风格/组件库灵感索引（挑皮层方向）
-│   ├── card-template.md        # 深卡/轻卡模板
+│   ├── skill-roles.md          # 三 Skills 职责、冲突优先级与 vendor 策略
+│   ├── card-template.md        # 深卡/轻卡模板（含 V2 可选字段）
 │   ├── extraction-guide.md     # 学习拆解框架
 │   ├── application-guide.md    # 套用混搭规则
 │   └── patterns/               # 深卡
+├── templates/
+│   ├── design-brief.md         # 单页设计简报模板
+│   ├── project-master.md       # 项目 MASTER 模板
+│   └── page-spec.md            # 页面覆盖（pages/<page>.md）模板
 ├── scripts/
-│   ├── fetch_page.py           # 抓取 + 可选无头渲染/截图
+│   ├── fetch_page.py           # 抓取 + 可选无头渲染/截图（含 SSRF 防护与响应上限）
 │   ├── query.py                # 检索、用途筛选、tokens、设计系统持久化
-│   ├── validate.py             # 库体检
+│   ├── validate.py             # 库体检（索引/卡片/词表/vendor 快照）
+│   ├── validate_project.py     # 项目设计系统体检（design-system/）
+│   ├── audit_refs.py           # 引用/脚本/画廊/评测/ vendor 漂移审计
 │   └── gallery.py              # 生成画廊
 └── vendor/
     ├── ui-ux-pro-max/          # 内嵌的基底技能与本地数据
@@ -116,6 +130,7 @@ skinbone/
 - 深卡 2 张：`linear-landing`（透明度阶梯 + 四步流程）、`ponytail-dev`（代码字形数字 + 章节式证据）
 - 轻卡 0、队列 0、配方 0、已知坑 0
 - `validate.py`：0 错误 0 警告
+- 项目级设计系统：`templates/project-master.md` + `scripts/validate_project.py` 检查 MASTER、tokens、页面继承与卡片引用；`scripts/audit_refs.py` 审计文件引用、脚本语法、画廊新鲜度与 vendor 漂移
 - 迁移小样与参考截图保存在 `../web-design-library-workspace/`（不在本仓库内）
 
 ## 已知限制

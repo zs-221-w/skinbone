@@ -79,7 +79,7 @@ python scripts/query.py "<关键词>" --tokens css --out tokens.css
 python scripts/validate_project.py <项目根>
 ```
 
-生成 `design-system/<slug>/`：`MASTER.md`、`tokens.css`、`COMPONENTS.md`、`UX-RULES.md`、`pages/<page>.md`。新页面先读 MASTER 与 `pages/<page>.md`（有覆盖按覆盖）。已有文件默认跳过，不加 `--force`。模板见 `templates/project-master.md`、`templates/page-spec.md`。`evidence: partial/minimal` 的卡缺的 token 按同气质重选，不假装有。
+生成 `design-system/<slug>/`：`MASTER.md`、`tokens.css`（必要时含 `tokens.json`）与 `pages/<page>.md`；`COMPONENTS.md`、`UX-RULES.md` 按 `templates/project-master.md` 补齐。新页面先读 MASTER 与 `pages/<page>.md`（有覆盖按覆盖）。已有文件默认跳过，不加 `--force`。模板见 `templates/project-master.md`、`templates/page-spec.md`。`evidence: partial/minimal` 的卡缺的 token 按同气质重选，不假装有；`validate_project.py` 会检查 token 引用、页面继承与卡片是否存在。
 
 ## 学习与入库
 

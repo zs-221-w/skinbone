@@ -10,9 +10,12 @@ Checks:
   2. Every card in references/patterns/*.md has valid frontmatter
      (required keys, enum values, id == filename, tags inside the vocabulary,
      scene in the page-purpose vocabulary, slot required and valid for
-     type=section), a valid "设计 tokens" code block when present, and the
+     type=section), a valid "设计 tokens" code block when present, the
      required body sections with a passing migration sample when confidence
-     is stable/proven.
+     is stable/proven, and valid V2 optional metadata when present (device /
+     responsive / accessibility / adaptation_cost enums, list fields, full
+     evidence not contradicting limitations, proven needs >= 2 uses).
+     Old cards without V2 fields stay valid.
   3. index.md <-> patterns/ two-way consistency: no dead links, no orphans,
      row tags/type/scene/slot/confidence/evidence/use_count match the card
      frontmatter, and the "统计" line is up to date.
@@ -21,7 +24,10 @@ Checks:
   5. inbox.md rows are well-formed queue items: date, http(s) URL, status
      pending|done, done items carry a note; stale pending items are flagged.
   6. Recipes only reference existing card ids (or vocabulary tags).
-  7. Files referenced from SKILL.md exist.
+  7. Files referenced from SKILL.md exist (references / scripts / templates / assets / vendor).
+  8. vendor/ snapshots: versions.md exists, listed snapshot paths exist, and the
+     recorded file count / tree hash match the files on disk (unless the row
+     declares local modifications).
 
 Exit code 0 when there are no errors (warnings do not fail), 1 otherwise.
 Only the Python standard library is used.
@@ -29,7 +35,9 @@ Only the Python standard library is used.
 
 import argparse
 import datetime
+import hashlib
 import json
+import os
 import re
 import sys
 from collections import Counter
@@ -63,6 +71,13 @@ ENUMS = {
     "evidence": {"full", "partial", "minimal"},
     "status": {"active", "archived"},
 }
+V2_LIST_FIELDS = ("target_audience", "device", "tech_stack", "interaction", "limitations")
+V2_ENUMS = {
+    "responsive": {"full", "partial", "desktop-only", "unknown"},
+    "accessibility": {"checked", "partial", "unknown"},
+    "adaptation_cost": {"low", "medium", "high"},
+}
+DEVICE_VALUES = {"desktop", "tablet", "mobile"}
 REQUIRED_SECTIONS = [
     "一句话概括", "皮（视觉层）", "骨（结构层）", "核心方法",
     "适用场景", "慎用场景", "证据", "迁移小样", "使用记录",
@@ -204,6 +219,40 @@ def check_deep_card(path, vocab, vocab_groups, today, max_age, issues):
     evidence_text = next((c for h, c in sections.items() if h.startswith("证据")), "")
     if evidence == "full" and re.search(r"局限[*\s]*[：:]\s*(字体|动效|未|需)", evidence_text):
         add(issues, "WARN", subject, "evidence=full 但「证据」里仍写着局限，核对后改回 partial 或修正证据")
+
+    # ---- V2 optional metadata (validated only when present; old cards stay valid) ----
+    for field in V2_LIST_FIELDS:
+        value = meta.get(field)
+        if value in ("", None, []):
+            continue
+        if isinstance(value, str):
+            add(issues, "WARN", subject, "`{}` 应写成列表（[..] 或缩进 - 列表），当前是单个字符串".format(field))
+        elif not isinstance(value, list):
+            add(issues, "ERROR", subject, "`{}` 应为列表".format(field))
+
+    devices = meta.get("device")
+    if devices:
+        values = devices if isinstance(devices, list) else [devices]
+        bad = sorted({str(v).strip().lower() for v in values if str(v).strip().lower() not in DEVICE_VALUES})
+        if bad:
+            add(issues, "ERROR", subject, "`device` 值不合法：{}（可选：desktop / tablet / mobile）".format(", ".join(bad)))
+    for field, allowed in V2_ENUMS.items():
+        value = meta.get(field)
+        if value not in (None, "") and value not in allowed:
+            add(issues, "ERROR", subject, "`{}` 的值 '{}' 不合法（可选：{}）".format(field, value, " / ".join(sorted(allowed))))
+
+    limitations = meta.get("limitations")
+    if isinstance(limitations, str):
+        limitations = [limitations]
+    limitations = [str(item).strip() for item in (limitations or []) if str(item).strip()]
+    if evidence == "full" and limitations:
+        add(issues, "WARN", subject, "evidence=full 但 limitations 有 {} 条；有明确局限就把 evidence 降为 partial，或删掉已解决的条目".format(len(limitations)))
+    if confidence == "proven":
+        try:
+            if int(meta.get("use_count", 0)) < 2:
+                add(issues, "WARN", subject, "confidence=proven 但 use_count={}（proven 需多次真实使用与正向反馈，至少 2 次）".format(meta.get("use_count")))
+        except (TypeError, ValueError):
+            pass
 
     tokens_text = next((c for h, c in sections.items() if h.startswith("设计 tokens") or h.startswith("设计令牌")), None)
     if tokens_text is not None and ("```" not in tokens_text or not parse_css_tokens(tokens_text)):
@@ -403,6 +452,68 @@ def check_inbox(root, today, inbox_max_age, issues):
     return {"inbox_total": total, "inbox_pending": pending}
 
 
+def tree_stats(directory, key_prefix):
+    """File count + sha256 over sorted (key_prefix/relative path + file bytes).
+
+    Matches the tree-hash convention documented in vendor/versions.md
+    (skip __pycache__, forward slashes, path fed before file bytes).
+    """
+    digest = hashlib.sha256()
+    count = 0
+    for root, dirs, files in os.walk(str(directory)):
+        dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+        for name in sorted(files):
+            path = Path(root) / name
+            rel = path.relative_to(directory).as_posix()
+            digest.update("{}/{}".format(key_prefix, rel).encode("utf-8"))
+            digest.update(path.read_bytes())
+            count += 1
+    return count, digest.hexdigest()
+
+
+def check_vendor(root, issues):
+    vendor = root / "vendor"
+    if not vendor.exists():
+        return
+    versions = vendor / "versions.md"
+    if not versions.exists():
+        add(issues, "ERROR", "vendor/versions.md", "vendor/ 存在但缺少 versions.md（应记录来源、版本、同步日期、文件数、树哈希）")
+        return
+    rows_checked = 0
+    for line in versions.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if len(cells) < 6:
+            continue
+        snap = cells[0].strip("`").strip().rstrip("/")
+        if not snap.startswith("vendor/") or snap.endswith("versions.md"):
+            continue
+        target = root / snap
+        if not target.is_dir():
+            add(issues, "ERROR", "vendor/versions.md", "列出的快照路径不存在：{}".format(snap))
+            continue
+        rows_checked += 1
+        actual_count, actual_hash = tree_stats(target, snap)
+        listed_count = None
+        try:
+            listed_count = int(cells[4])
+        except ValueError:
+            pass
+        listed_hash = cells[5].strip("`").strip()
+        local_mod = cells[6] if len(cells) > 6 else ""
+        has_local_mod = bool(local_mod) and local_mod.lower() not in ("无", "-", "—", "none", "n/a")
+        if listed_count is None:
+            add(issues, "WARN", "vendor/versions.md", "{} 的文件数不是整数：{}".format(snap, cells[4] or "（空）"))
+        elif listed_count != actual_count:
+            add(issues, "WARN", "vendor/versions.md", "{} 记录文件数 {}，实际 {}（更新快照后请同步 versions.md）".format(snap, listed_count, actual_count))
+        if not has_local_mod and listed_hash and listed_hash != actual_hash:
+            add(issues, "WARN", "vendor/versions.md", "{} 树哈希与记录不一致（快照有未记录改动，或需更新 versions.md）".format(snap))
+    if rows_checked == 0:
+        add(issues, "WARN", "vendor/versions.md", "没有解析到快照记录行（表头应为 | 快照 | 来源 | 版本 / commit | 同步日期 | 文件数 | 树哈希（sha256） | 本地修改 |）")
+
+
 def check_skill_refs(root, issues):
     skill_md = root / "SKILL.md"
     if not skill_md.exists():
@@ -410,7 +521,7 @@ def check_skill_refs(root, issues):
         return
     text = skill_md.read_text(encoding="utf-8")
     seen = set()
-    for match in re.finditer(r"(?:references|scripts|assets)/[\w./-]+", text):
+    for match in re.finditer(r"(?:references|scripts|assets|templates|vendor)/[\w./-]+", text):
         token = match.group(0).rstrip(".")
         start = match.start()
         # Skip paths that are part of an external/absolute path, e.g.
@@ -459,6 +570,7 @@ def validate(root, max_age, draft_max_age, inbox_max_age=14, today=None):
     drafts = check_drafts(root, cards, vocab, today, draft_max_age, issues)
     check_recipes(index_text, cards, drafts, vocab, issues)
     inbox_stats = check_inbox(root, today, inbox_max_age, issues)
+    check_vendor(root, issues)
     check_skill_refs(root, issues)
     stats = {"deep_cards": len(cards), "drafts": len(drafts)}
     stats.update(inbox_stats)

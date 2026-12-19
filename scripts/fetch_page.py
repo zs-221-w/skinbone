@@ -10,6 +10,19 @@ Usage:
     python fetch_page.py <url> --render              # run JS in headless browser, then extract
     python fetch_page.py <url> --screenshots DIR     # also save desktop + mobile PNGs (implies --render)
     python fetch_page.py <url> --browser PATH        # explicit Chrome/Edge/Chromium binary
+    python fetch_page.py <url> --allow-private       # local testing only: allow loopback/private targets
+
+Safety guards (SSRF / resource limits, on by default):
+  - only http/https URLs, no credentials in the URL;
+  - every host name is resolved and ALL addresses must be public: loopback,
+    RFC1918 / ULA private, link-local, cloud metadata, multicast, reserved and
+    non-global ranges are refused;
+  - every redirect target and every stylesheet URL is re-checked the same way;
+  - HTML is capped at 5 MB, each CSS file at 1.5 MB, total CSS at 4 MB and at
+    most 12 stylesheets per page; responses are read in chunks and aborted as
+    soon as a limit is crossed;
+  - one wall-clock budget (60 s) covers the HTML fetch, CSS fetches and browser
+    rendering; error messages never include local paths or environment values.
 
 Output (stdout or --out file) includes:
 {
@@ -42,13 +55,16 @@ well, not a stitched full-page capture.
 """
 
 import argparse
+import ipaddress
 import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -61,6 +77,122 @@ UA = (
 )
 
 VIEWPORTS = {"desktop": (1440, 2400), "mobile": (390, 1600)}
+
+# ---- safety guards (SSRF + resource limits) ----
+MAX_HTML_BYTES = 5 * 1024 * 1024          # 5 MB per HTML response
+MAX_CSS_BYTES = 1_500_000                 # 1.5 MB per stylesheet
+MAX_CSS_TOTAL_BYTES = 4 * 1024 * 1024     # 4 MB of CSS per page
+MAX_CSS_FILES = 12
+MAX_TOTAL_SECONDS = 60.0                  # wall-clock budget for one page
+BLOCKED_HOSTS = {
+    "metadata.google.internal",
+    "metadata",
+    "instance-data",
+}
+
+
+class FetchError(Exception):
+    """Raised when a URL, host or response is rejected by the safety guards."""
+
+
+def _ip_is_blocked(ip):
+    """True for any address that is not a normal public unicast target."""
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_multicast
+        or ip.is_unspecified
+        or not ip.is_global
+    )
+
+
+def check_url(url, allow_private=False):
+    """Validate scheme, host and every resolved IP before any request is made."""
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
+    except ValueError:
+        raise FetchError("URL 格式不合法")
+    scheme = parsed.scheme.lower()
+    if scheme not in ("http", "https"):
+        raise FetchError("仅允许 http / https URL（收到：{}）".format(scheme or "空"))
+    host = (parsed.hostname or "").strip("[]")
+    if not host:
+        raise FetchError("URL 缺少主机名")
+    if parsed.username or parsed.password:
+        raise FetchError("URL 不应包含用户名或密码")
+    if allow_private:
+        return url
+    if host.lower().rstrip(".") in BLOCKED_HOSTS:
+        raise FetchError("拒绝访问内部主机名：{}".format(host))
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except socket.gaierror:
+        raise FetchError("无法解析主机名：{}".format(host))
+    if not infos:
+        raise FetchError("无法解析主机名：{}".format(host))
+    for info in infos:
+        address = str(info[4][0]).split("%")[0]
+        try:
+            ip = ipaddress.ip_address(address)
+        except ValueError:
+            raise FetchError("主机解析到无法识别的地址：{}".format(host))
+        if _ip_is_blocked(ip):
+            raise FetchError("拒绝访问受限地址（内网 / 回环 / 保留 / 元数据）：{}".format(host))
+    return url
+
+
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Re-run the URL + IP checks on every redirect target."""
+
+    def __init__(self, allow_private=False):
+        super().__init__()
+        self.allow_private = allow_private
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urllib.parse.urljoin(req.full_url, newurl)
+        check_url(target, self.allow_private)
+        return super().redirect_request(req, fp, code, msg, headers, target)
+
+
+class FetchBudget:
+    """Wall-clock deadline + safety settings shared by HTML and CSS requests."""
+
+    def __init__(self, timeout, allow_private=False, total_seconds=MAX_TOTAL_SECONDS):
+        self.timeout = timeout
+        self.allow_private = allow_private
+        self.deadline = time.monotonic() + total_seconds
+
+    def remaining(self):
+        return self.deadline - time.monotonic()
+
+    def request_timeout(self, fallback):
+        left = self.remaining()
+        if left <= 0:
+            raise FetchError("采集总时长超过上限（{} 秒）".format(int(MAX_TOTAL_SECONDS)))
+        return max(1.0, min(fallback, left))
+
+    def opener(self):
+        return urllib.request.build_opener(_SafeRedirectHandler(self.allow_private))
+
+
+def _read_limited(resp, limit, label):
+    """Stream a response and abort as soon as it exceeds `limit` bytes."""
+    chunks = []
+    total = 0
+    while True:
+        chunk = resp.read(65536)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > limit:
+            raise FetchError("{}响应超过大小上限（{} 字节），已中止".format(label, limit))
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def _decode(raw, headers):
@@ -84,10 +216,12 @@ def _decode(raw, headers):
     return raw.decode("utf-8", errors="replace")
 
 
-def fetch(url, timeout):
+def fetch(url, timeout, budget=None):
+    budget = budget or FetchBudget(timeout)
+    check_url(url, budget.allow_private)
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "en,zh;q=0.9"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        raw = resp.read()
+    with budget.opener().open(req, timeout=budget.request_timeout(timeout)) as resp:
+        raw = _read_limited(resp, MAX_HTML_BYTES, "HTML ")
         return _decode(raw, resp.headers), resp.geturl(), resp.status
 
 
@@ -174,25 +308,39 @@ def extract_structure(html):
     }
 
 
-def extract_css(html, base_url=""):
-    """Inline <style> blocks plus external stylesheets (best effort)."""
+def extract_css(html, base_url="", budget=None):
+    """Inline <style> blocks plus external stylesheets (best effort, guarded)."""
+    budget = budget or FetchBudget(8.0)
     chunks = []
     for m in re.finditer(r"<style[^>]*>(.*?)</style>", html, re.I | re.S):
         chunks.append(m.group(1))
 
     links = re.findall(r'<link[^>]+rel=["\'][^"\']*stylesheet[^"\']*["\'][^>]*>', html, re.I)
     warnings = []
-    for tag in links[:12]:
+    total_css = 0
+    for tag in links[:MAX_CSS_FILES]:
         href = re.search(r'href=["\']([^"\']+)["\']', tag, re.I)
         if not href:
             continue
         css_url = urllib.parse.urljoin(base_url, href.group(1))
         try:
+            check_url(css_url, budget.allow_private)
+            remaining_total = MAX_CSS_TOTAL_BYTES - total_css
+            if remaining_total <= 0:
+                warnings.append("css skipped (total CSS budget reached): {}".format(css_url))
+                break
             req = urllib.request.Request(css_url, headers={"User-Agent": UA})
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                chunks.append(_decode(resp.read(), resp.headers))
+            with budget.opener().open(req, timeout=budget.request_timeout(8.0)) as resp:
+                body = _read_limited(resp, min(MAX_CSS_BYTES, remaining_total), "CSS ")
+            total_css += len(body)
+            chunks.append(_decode(body, resp.headers))
+        except FetchError as exc:
+            warnings.append("css skipped: {} ({})".format(css_url, exc))
         except Exception as exc:  # noqa: BLE001 - best effort, report in warnings
             warnings.append("css fetch failed: {} ({})".format(css_url, type(exc).__name__))
+    if len(links) > MAX_CSS_FILES:
+        warnings.append("css files truncated: {} stylesheets found, only first {} requested".format(
+            len(links), MAX_CSS_FILES))
     return "\n".join(chunks), warnings
 
 
@@ -455,6 +603,9 @@ def _browser_cmd(browser, profile_dir):
         "--no-default-browser-check",
         "--disable-extensions",
         "--disable-background-networking",
+        "--disable-sync",
+        "--disable-component-update",
+        "--no-pings",
         "--user-data-dir={}".format(profile_dir),
     ]
 
@@ -476,8 +627,8 @@ def dump_dom(url, browser, budget_ms, timeout):
         return dom, ""
     except subprocess.TimeoutExpired:
         return "", "timeout after {}s".format(timeout)
-    except Exception as exc:  # noqa: BLE001
-        return "", "{}: {}".format(type(exc).__name__, exc)
+    except Exception as exc:  # noqa: BLE001 - do not leak local paths in messages
+        return "", type(exc).__name__
     finally:
         shutil.rmtree(profile_dir, ignore_errors=True)
 
@@ -504,8 +655,8 @@ def capture_screenshot(url, browser, out_path, width, height, budget_ms, timeout
         return False, "exit {}: {}".format(proc.returncode, err[-1][:160] if err else "no file written")
     except subprocess.TimeoutExpired:
         return False, "timeout after {}s".format(timeout)
-    except Exception as exc:  # noqa: BLE001
-        return False, "{}: {}".format(type(exc).__name__, exc)
+    except Exception as exc:  # noqa: BLE001 - do not leak local paths in messages
+        return False, type(exc).__name__
     finally:
         shutil.rmtree(profile_dir, ignore_errors=True)
 
@@ -543,8 +694,11 @@ def extract_page_cues(html, css):
     }
 
 
-def build_report(url, timeout, render=False, screenshots_dir=None, browser_path=None, budget_ms=5000):
-    html, final_url, status = fetch(url, timeout)
+def build_report(url, timeout, render=False, screenshots_dir=None, browser_path=None, budget_ms=5000,
+                 allow_private=False):
+    budget = FetchBudget(timeout, allow_private=allow_private)
+    check_url(url, allow_private)
+    html, final_url, status = fetch(url, timeout, budget)
     warnings = []
     render_info = {"used": False, "browser": "", "html_bytes": len(html), "warnings": []}
     screenshots = []
@@ -556,9 +710,14 @@ def build_report(url, timeout, render=False, screenshots_dir=None, browser_path=
             message = "no headless browser found (set WDL_BROWSER or install Chrome/Edge); falling back to static HTML"
             warnings.append(message)
             render_info["warnings"].append(message)
+        elif budget.remaining() <= 2:
+            message = "total time budget exhausted; skipped browser rendering and screenshots"
+            warnings.append(message)
+            render_info["warnings"].append(message)
         else:
             render_info["browser"] = os.path.basename(browser)
-            dom, error = dump_dom(url, browser, budget_ms, max(timeout, 25.0))
+            render_timeout = max(5.0, min(max(timeout, 25.0), budget.remaining()))
+            dom, error = dump_dom(url, browser, budget_ms, render_timeout)
             if dom and len(dom) > 200:
                 html = dom
                 render_info["used"] = True
@@ -568,7 +727,7 @@ def build_report(url, timeout, render=False, screenshots_dir=None, browser_path=
                 warnings.append(message)
                 render_info["warnings"].append(message)
 
-    css, css_warnings = extract_css(html, base_url=final_url)
+    css, css_warnings = extract_css(html, base_url=final_url, budget=budget)
     warnings.extend(css_warnings)
     cues = extract_page_cues(html, css)
 
@@ -578,8 +737,12 @@ def build_report(url, timeout, render=False, screenshots_dir=None, browser_path=
             out_dir.mkdir(parents=True, exist_ok=True)
             slug = page_slug(url)
             for kind, (width, height) in VIEWPORTS.items():
+                if budget.remaining() <= 2:
+                    warnings.append("screenshot skipped: {} (total time budget exhausted)".format(kind))
+                    continue
                 out_path = str((out_dir / "{}-{}.png".format(slug, kind)).resolve())
-                ok, error = capture_screenshot(url, browser, out_path, width, height, budget_ms, max(timeout, 30.0))
+                shot_timeout = max(5.0, min(max(timeout, 30.0), budget.remaining()))
+                ok, error = capture_screenshot(url, browser, out_path, width, height, budget_ms, shot_timeout)
                 if ok:
                     screenshots.append({"kind": kind, "viewport": "{}x{}".format(width, height), "path": out_path})
                 else:
@@ -608,6 +771,8 @@ def main():
     parser.add_argument("--screenshots", metavar="DIR", help="Save desktop + mobile PNG screenshots into DIR (implies --render)")
     parser.add_argument("--browser", help="Path to Chrome/Edge/Chromium binary (default: auto-detect, or env WDL_BROWSER)")
     parser.add_argument("--budget-ms", type=int, default=5000, help="Virtual time budget for JS to settle (default 5000)")
+    parser.add_argument("--allow-private", action="store_true",
+                        help="Local testing only: allow loopback/private targets (refused by default)")
     args = parser.parse_args()
 
     try:
@@ -615,11 +780,14 @@ def main():
             args.url, args.timeout,
             render=args.render, screenshots_dir=args.screenshots,
             browser_path=args.browser, budget_ms=args.budget_ms,
+            allow_private=args.allow_private,
         )
+    except FetchError as exc:
+        report = {"url": args.url, "error": str(exc), "warnings": []}
     except urllib.error.HTTPError as exc:
         report = {"url": args.url, "error": "HTTP {}".format(exc.code), "warnings": []}
-    except Exception as exc:  # noqa: BLE001
-        report = {"url": args.url, "error": "{}: {}".format(type(exc).__name__, exc), "warnings": []}
+    except Exception as exc:  # noqa: BLE001 - keep local paths / env values out of the report
+        report = {"url": args.url, "error": "{}（未预期错误）".format(type(exc).__name__), "warnings": []}
 
     text = json.dumps(report, ensure_ascii=False, indent=2)
     if args.out:
