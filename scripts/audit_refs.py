@@ -16,8 +16,9 @@ Checks:
      every deep card id from references/index.md.
   5. evals/evals.json is valid JSON and its skill_name matches SKILL.md.
   6. --vendor-drift: each snapshot listed in vendor/versions.md is compared
-     file-by-file with the installed skill under ~/.workbuddy/skills/<name>
-     (or --installed-dir), reporting files only in vendor / only installed /
+     file-by-file with the installed skill under the auto-detected skills
+     directory (sibling of this skill first, then common agent skill roots,
+     or --installed-dir), reporting files only in vendor / only installed /
      changed. No network access is used.
 
 Exit code 0 when there are no errors (warnings do not fail), 1 otherwise.
@@ -199,6 +200,45 @@ def vendor_snapshots(root):
     return snaps
 
 
+def resolve_installed_dir(root, explicit=None, candidates=None):
+    """Pick the directory that holds installed companion skills for drift checks.
+
+    An explicit path always wins. Otherwise prefer a sibling installation
+    (``<skills-root>/frontend-design`` next to ``<skills-root>/skinbone``),
+    then common agent skill roots, and pick the candidate containing the most
+    snapshot siblings. This keeps the audit portable across WorkBuddy, DSH,
+    Claude and other hosts instead of assuming ~/.workbuddy/skills.
+    """
+    if explicit:
+        return Path(explicit).expanduser().resolve()
+    root = Path(root)
+    names = [snap_path.name for _, snap_path in vendor_snapshots(root)]
+    if candidates is None:
+        home = Path.home()
+        candidates = [
+            root.parent,
+            home / ".agents" / "skills",
+            home / ".workbuddy" / "skills",
+            home / ".claude" / "skills",
+            home / ".codex" / "skills",
+        ]
+    best = None
+    best_score = 0
+    seen = set()
+    for candidate in candidates:
+        candidate = Path(candidate).expanduser()
+        key = str(candidate.resolve())
+        if key in seen:
+            continue
+        seen.add(key)
+        score = sum(1 for name in names if (candidate / name).is_dir())
+        if score > best_score:
+            best, best_score = candidate, score
+    if best is not None:
+        return best.resolve()
+    return Path.home() / ".workbuddy" / "skills"
+
+
 def check_vendor_drift(root, installed_dir, issues):
     snaps = vendor_snapshots(root)
     if not snaps:
@@ -259,12 +299,12 @@ def main():
     parser = argparse.ArgumentParser(description="Audit skinbone references, scripts, gallery and vendor drift.")
     parser.add_argument("--skill-root", help="Skill directory (default: parent of scripts/)")
     parser.add_argument("--vendor-drift", action="store_true", help="Compare vendor snapshots with installed skills")
-    parser.add_argument("--installed-dir", help="Installed skills dir (default: ~/.workbuddy/skills)")
+    parser.add_argument("--installed-dir", help="Installed skills dir (default: auto-detect sibling or common agent skill roots)")
     parser.add_argument("--json", action="store_true", help="Machine-readable output")
     args = parser.parse_args()
 
     root = Path(args.skill_root).resolve() if args.skill_root else Path(__file__).resolve().parent.parent
-    installed = Path(args.installed_dir).expanduser().resolve() if args.installed_dir else (Path.home() / ".workbuddy" / "skills")
+    installed = resolve_installed_dir(root, args.installed_dir)
     issues, stats = audit(root, installed, args.vendor_drift)
     errors = [i for i in issues if i["level"] == "ERROR"]
     warnings = [i for i in issues if i["level"] == "WARN"]

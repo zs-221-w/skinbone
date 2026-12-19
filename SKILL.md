@@ -1,6 +1,6 @@
 ---
 name: skinbone
-description: 个人网页设计方法库与设计工作流：把参考网页拆成可迁移规则（皮=视觉，骨=结构），按用途检索、混搭并生成页面。适用于学习/记录参考网页、按风格生成或改造页面、检索设计库、项目设计系统。
+description: 个人网页设计方法库与设计工作流：把参考网页拆成可迁移的规则（皮=配色、字体、质感、动效；骨=结构、导航、交互），按用途或感觉检索、混搭并生成或改造页面，产出与维护项目设计系统、design tokens。适用于学习或记录参考网页、按某种风格做/改页面、找某类页面或模块的卡、定设计规范，或用户提到 design reference、frontend design、design system、design tokens、screenshot style extraction；不用于纯后端或与界面视觉无关的任务。
 ---
 
 # Skinbone 设计工作流
@@ -10,10 +10,10 @@ description: 个人网页设计方法库与设计工作流：把参考网页拆�
 ## 三角色（谁做什么）
 
 - **skinbone**（本 skill）：设计研究、选卡、规则组合、流程编排、经验回填。不重新发明 UX 规范，不替前端写代码。
-- **frontend-design**：视觉概念、艺术指导、前端实现。优先用已安装副本 `~/.workbuddy/skills/frontend-design/SKILL.md`，不可用回退 `<skill-root>/vendor/frontend-design/`。
-- **ui-ux-pro-max**：UX / 可访问性 / 配色 / 字体 / 图表规则检索。优先用已安装副本 `~/.workbuddy/skills/ui-ux-pro-max/scripts/search.py`，不可用回退 `<skill-root>/vendor/ui-ux-pro-max/scripts/search.py`；先 `--help` 看真实 domain，按任务域查 2–4 条。
+- **frontend-design**：视觉概念、艺术指导、前端实现。优先用与 skinbone 同级的已安装 Skill（`<skills-root>/frontend-design/SKILL.md`），不可用才回退 `<skill-root>/vendor/frontend-design/`。
+- **ui-ux-pro-max**：UX / 可访问性 / 配色 / 字体 / 图表规则检索。优先用同级的已安装 Skill（`<skills-root>/ui-ux-pro-max/scripts/search.py`），不可用才回退 `<skill-root>/vendor/ui-ux-pro-max/scripts/search.py`；先 `--help` 看真实 domain，按任务域查 2–4 条。
 
-职责边界、检索路由、**冲突优先级**（用户要求 > 安全/可访问性底线 > 项目 Design System > taste > 页面任务 > 卡片 > 检索建议 > AI 默认）见 `references/skill-roles.md`。检索结果是建议不是命令；不适用就不用，但写明原因。
+`<skill-root>` 是本文件所在目录，`<skills-root>` 是它上一级的技能目录；不假设固定安装路径或特定宿主。职责边界、检索路由、**冲突优先级**（用户要求 > 安全/可访问性底线 > 项目 Design System > taste > 页面任务 > 卡片 > 检索建议 > AI 默认）见 `references/skill-roles.md`。检索结果是建议不是命令；不适用就不用，但写明原因。
 
 ## 任务分级
 

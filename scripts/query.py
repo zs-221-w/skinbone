@@ -821,6 +821,13 @@ def run_query(root, args):
     usage_vocab = vocab_groups.get("scene", set()) | vocab_groups.get("slot", set())
     drafts = load_drafts(root) if args.include_drafts else []
 
+    def public_card(card):
+        """Card fields that are useful to callers without the heavy raw text."""
+        item = dict(card)
+        item.pop("rules_text", None)
+        item.pop("tokens_css", None)
+        return item
+
     required_scenes = set()
     for chunk in getattr(args, "scene", None) or []:
         required_scenes.update(t.strip() for t in chunk.split(",") if t.strip())
@@ -852,6 +859,15 @@ def run_query(root, args):
                 return False
         return True
 
+    required_tags = set()
+    for chunk in getattr(args, "tag", None) or []:
+        required_tags.update(t.strip() for t in chunk.split(",") if t.strip())
+    if required_tags:
+        base_keep = keep
+
+        def keep(card):
+            return base_keep(card) and required_tags.issubset(set(card["tags"]))
+
     filter_bits = []
     if args.type:
         filter_bits.append("type={}".format(args.type))
@@ -863,11 +879,38 @@ def run_query(root, args):
         filter_bits.append("device={}".format(",".join(sorted(required_devices))))
     if required_audience:
         filter_bits.append("audience={}".format(",".join(sorted(required_audience))))
+    if required_tags:
+        filter_bits.append("tag={}".format(",".join(sorted(required_tags))))
 
     list_mode = args.list or (not (args.query and args.query.strip()) and bool(filter_bits))
     if list_mode:
-        lines = []
         deep = [c for c in cards if keep(c)]
+        shown_drafts = [d for d in drafts if keep(d)] if args.include_drafts else []
+        if args.json:
+            matched = [public_card(c) for c in sorted(deep, key=lambda c: (c.get("scene") or "", c.get("slot") or "", c["id"]))]
+            matched.extend(public_card(d) for d in shown_drafts)
+            payload = {
+                "mode": "list",
+                "query": args.query or "",
+                "filters": {
+                    "type": args.type or "",
+                    "scene": sorted(required_scenes),
+                    "slot": sorted(required_slots),
+                    "device": sorted(required_devices),
+                    "audience": sorted(required_audience),
+                    "tag": sorted(required_tags),
+                },
+                "tokens": [],
+                "matched": matched,
+                "matched_count": len(matched),
+                "deep_count": len(deep),
+                "draft_count": len(shown_drafts),
+                "pool": {"deep_cards": len(cards), "included_drafts": len(drafts)},
+                "dials": {},
+            }
+            out(json.dumps(payload, ensure_ascii=False, indent=2))
+            return 0
+        lines = []
         lines.append("深卡 {} 张{}：".format(len(deep), "（筛选：{}）".format("，".join(filter_bits)) if filter_bits else ""))
         for card in sorted(deep, key=lambda c: (c.get("scene") or "", c.get("slot") or "", c["id"])):
             lines.append("- {} [{} · 用途 {} · {} · 证据 {} · 用 {} 次] {} — {}".format(
@@ -875,7 +918,6 @@ def run_query(root, args):
                 card["use_count"], card["summary"] or card["name"],
                 " ".join("`{}`".format(t) for t in card["tags"])))
         if args.include_drafts:
-            shown_drafts = [d for d in drafts if keep(d)]
             lines.append("轻卡草稿 {} 张：".format(len(shown_drafts)))
             for draft in shown_drafts:
                 lines.append("- {} [轻卡 · 未验证] {} — {} （{}）".format(
@@ -888,15 +930,6 @@ def run_query(root, args):
         return 2
 
     tokens = analyze_query(args.query, vocab)
-    required_tags = set()
-    for chunk in args.tag or []:
-        required_tags.update(t.strip() for t in chunk.split(",") if t.strip())
-    if required_tags:
-        base_keep = keep
-
-        def keep(card):
-            return base_keep(card) and required_tags.issubset(set(card["tags"]))
-
     dials_meta = collect_dials(args)
     dial_values = {name: info["value"] for name, info in dials_meta.items()}
 
@@ -934,12 +967,7 @@ def run_query(root, args):
             persist_design_system(args, results, dials_meta)
 
     if args.json:
-        matched = []
-        for card in results[: args.top]:
-            item = dict(card)
-            item.pop("rules_text", None)
-            item.pop("tokens_css", None)
-            matched.append(item)
+        matched = [public_card(card) for card in results[: args.top]]
         payload = {
             "query": args.query,
             "tokens": tokens,

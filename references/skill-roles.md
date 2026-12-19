@@ -10,7 +10,7 @@
 | **frontend-design** | 视觉概念、艺术指导、布局表达、前端页面实现 | Design Brief、选中卡片、项目技术约束 | 视觉方案、可运行代码、视觉迭代 | 不覆盖用户明确要求和项目 Design Tokens |
 | **ui-ux-pro-max** | UX/UI 规则查询、可访问性、配色 / 字体 / 组件 / 图表建议 | 页面类型、用户任务、设备、技术栈 | 针对性规则和检查项 | 不独立决定品牌风格；不整套套用检索结果 |
 
-**运行源**：日常优先调用已安装的独立 Skill（`~/.workbuddy/skills/frontend-design/`、`~/.workbuddy/skills/ui-ux-pro-max/`）。调用不了或需离线时，回退到 `<skill-root>/vendor/` 快照，并在交付里写明「回退到 vendor 快照」。快照的来源、版本、同步日期见 `vendor/versions.md`。
+**运行源**：日常优先调用与 skinbone 同级的已安装独立 Skill（`<skills-root>/frontend-design/`、`<skills-root>/ui-ux-pro-max/`；`<skills-root>` 是 skinbone 所在技能目录的上一级，随宿主的技能目录而定）。调用不了或需离线时，回退到 `<skill-root>/vendor/` 快照，并在交付里写明「回退到 vendor 快照」。`python scripts/audit_refs.py --vendor-drift` 会自动探测已安装目录。快照的来源、版本、同步日期见 `vendor/versions.md`。
 
 ## 二、决策优先级（冲突时从上往下）
 
