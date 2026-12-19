@@ -65,11 +65,10 @@ python "<ui-ux-pro-max>/scripts/search.py" "<词>" --stack react            # Re
 
 ### E 回填
 
-- 可跨项目迁移的方法 → 更新 skinbone 深卡（卡片、`use_count`、index 三处一致，跑 validate）。
-- 项目专属的颜色 / 组件 / 行为约定 → 项目 `MASTER.md` / tokens，不塞进全局卡。
-- 用户明确、稳定的长期偏好 → `references/taste.md`（项目偏好写项目 MASTER）。
-- 当前页面的具体失败 → 项目 `design-system` 页面记录；**重复出现**才升格进 `references/anti-patterns.md`。
-- 一次成功不等于 `proven`：需多次真实项目使用和正向反馈。
+- 每次套用后记录：`python scripts/feedback.py log <card-id> --project "项目名" --purpose "用途" --taken "取了什么" --result success|partial|fail|trial --feedback "具体现象" [--issue "问题标签"]`（自动追加卡片「使用记录」表、同步 `use_count` 与 index 使用次数；迁移小样用 `--result trial`）。
+- 汇总与升级：`python scripts/feedback.py review` 看成功/失败、proven 候选（≥2 个不同真实项目成功且无失败，确认后 `promote <id> --to proven`）、慎用/复核、单次负反馈、重复问题标签（≥2 次才考虑进「已知坑」/`anti-patterns.md`）；`reconcile` 修正 use_count。
+- 项目专属的颜色 / 组件 / 行为约定 → 项目 `MASTER.md` / tokens；用户明确、稳定的长期偏好 → `references/taste.md`（单次反馈只写项目记录或卡片慎用，不改全局）。
+- 一次成功不等于 `proven`；改库后跑 `validate.py` 与 `gallery.py`。
 
 ## 项目设计系统（多页面项目）
 
@@ -118,5 +117,5 @@ python scripts/validate_project.py <项目根>
 - `references/drafts.md` / `references/inbox.md` — 轻卡 / 队列。
 - `references/patterns/` — 深卡；归档在 `patterns/archived/`。
 - `templates/` — `design-brief.md`、`project-master.md`、`page-spec.md`。
-- `scripts/` — `fetch_page.py`（采集，含 SSRF 防护）、`query.py`（检索/旋钮/tokens/persist）、`validate.py`（库体检）、`validate_project.py`（项目 DS 体检）、`audit_refs.py`（引用与 vendor 漂移）、`gallery.py`（画廊）。
+- `scripts/` — `fetch_page.py`（采集，含 SSRF 防护）、`query.py`（检索/旋钮/tokens/persist）、`validate.py`（库体检）、`validate_project.py`（项目 DS 体检）、`audit_refs.py`（引用与 vendor 漂移）、`feedback.py`（使用记录/汇总/对账/升级）、`gallery.py`（画廊）。
 - `vendor/` — 离线快照（`versions.md` 记来源/版本/哈希）；`gallery.html` — 生成的画廊。

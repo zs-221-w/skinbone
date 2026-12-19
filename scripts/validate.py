@@ -14,7 +14,9 @@ Checks:
      required body sections with a passing migration sample when confidence
      is stable/proven, and valid V2 optional metadata when present (device /
      responsive / accessibility / adaptation_cost enums, list fields, full
-     evidence not contradicting limitations, proven needs >= 2 uses).
+     evidence not contradicting limitations, proven needs >= 2 uses and >= 2
+     distinct real projects with successes and no failures, and a well-formed
+     "使用记录" table whose row count matches use_count).
      Old cards without V2 fields stay valid.
   3. index.md <-> patterns/ two-way consistency: no dead links, no orphans,
      row tags/type/scene/slot/confidence/evidence/use_count match the card
@@ -82,6 +84,10 @@ REQUIRED_SECTIONS = [
     "一句话概括", "皮（视觉层）", "骨（结构层）", "核心方法",
     "适用场景", "慎用场景", "证据", "迁移小样", "使用记录",
 ]
+USAGE_COLUMNS = ("日期", "项目", "用途", "取了什么", "结果", "反馈")
+USAGE_RESULTS = {"成功", "部分", "失败", "小样"}
+USAGE_TRIAL_PREFIXES = ("迁移小样", "小样")
+USAGE_ISSUE_RE = re.compile(r"〔问题[：:]\s*([^〕]*?)\s*〕")
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 STATS_RE = re.compile(r"统计：共\s*(\d+)\s*张卡（stable\s*(\d+)\s*/\s*proven\s*(\d+)\s*/\s*draft\s*(\d+)）")
 VAGUE_SUMMARY_RE = re.compile(r"^(好看|高级|有质感|漂亮|不错|很赞|舒服)[。.!！]*$")
@@ -257,6 +263,62 @@ def check_deep_card(path, vocab, vocab_groups, today, max_age, issues):
     tokens_text = next((c for h, c in sections.items() if h.startswith("设计 tokens") or h.startswith("设计令牌")), None)
     if tokens_text is not None and ("```" not in tokens_text or not parse_css_tokens(tokens_text)):
         add(issues, "ERROR", subject, "「设计 tokens」小节里没有可解析的 CSS 变量（应是一个 ```css 代码块里的 :root { --name: value; }）")
+
+    # ---- 使用记录 table + use_count as the row-count source of truth ----
+    usage_text = next((c for h, c in sections.items() if h.startswith("使用记录")), None)
+    usage_rows = []
+    if usage_text is not None:
+        u_header, u_rows = parse_table(usage_text)
+        if not u_header:
+            add(issues, "WARN", subject, "「使用记录」小节里没有表格（表头应为 | 日期 | 项目 | 用途 | 取了什么（骨/皮/规则） | 结果 | 反馈 |）")
+        else:
+            missing_cols = [name for name in USAGE_COLUMNS if col_index(u_header, name) is None]
+            if missing_cols:
+                add(issues, "ERROR", subject, "使用记录表缺少列：{}（新格式为 | 日期 | 项目 | 用途 | 取了什么 | 结果 | 反馈 |，可用 feedback.py log 自动升级或按 card-template 补齐）".format(
+                    "、".join(missing_cols)))
+            i_date = col_index(u_header, "日期")
+            i_project = col_index(u_header, "项目")
+            i_purpose = col_index(u_header, "用途")
+            i_result = col_index(u_header, "结果")
+            i_feedback = col_index(u_header, "反馈")
+            for raw in u_rows:
+                if is_placeholder(raw):
+                    continue
+                usage_rows.append(raw)
+                date_text = cell(raw, i_date)
+                row_subject = "{} 使用记录第 {} 行".format(subject, len(usage_rows))
+                if i_date is not None and parse_date(date_text) is None:
+                    add(issues, "ERROR", row_subject, "日期不是 YYYY-MM-DD：{}".format(date_text or "（空）"))
+                result = cell(raw, i_result).strip("`")
+                if i_result is not None and result not in USAGE_RESULTS:
+                    add(issues, "ERROR", row_subject, "结果只能是 成功 / 部分 / 失败 / 小样：{}".format(result or "（空）"))
+                feedback = cell(raw, i_feedback)
+                if i_feedback is not None and not feedback.strip():
+                    add(issues, "WARN", row_subject, "反馈为空，写一句发生了什么")
+                for match in USAGE_ISSUE_RE.finditer(feedback):
+                    tags = [t.strip() for t in re.split(r"[；;]", match.group(1)) if t.strip()]
+                    if not tags:
+                        add(issues, "WARN", row_subject, "〔问题：〕里没有标签")
+            if len(usage_rows) == 0:
+                add(issues, "WARN", subject, "使用记录表还没有任何使用行")
+            if isinstance(meta.get("use_count"), str) and meta.get("use_count", "").strip().isdigit():
+                if int(meta.get("use_count")) != len(usage_rows):
+                    add(issues, "ERROR", subject, "use_count={} 与使用记录行数 {} 不一致（跑 python scripts/feedback.py reconcile 重算）".format(
+                        meta.get("use_count"), len(usage_rows)))
+                if confidence == "proven":
+                    real = []
+                    for raw in usage_rows:
+                        result = cell(raw, i_result).strip("`") if i_result is not None else ""
+                        project = cell(raw, i_project) if i_project is not None else ""
+                        purpose = cell(raw, i_purpose) if i_purpose is not None else ""
+                        if result == "小样" or project.startswith(USAGE_TRIAL_PREFIXES) or purpose.startswith(USAGE_TRIAL_PREFIXES):
+                            continue
+                        real.append((project.strip(), result))
+                    ok_projects = {p for p, r in real if p and r == "成功"}
+                    fails = sum(1 for _, r in real if r == "失败")
+                    if len(ok_projects) < 2 or fails:
+                        add(issues, "WARN", subject, "confidence=proven 但使用记录只有 {} 个不同真实项目的成功使用、失败 {} 条（proven 需 ≥2 个不同项目成功且无失败）".format(
+                            len(ok_projects), fails))
 
     return {"id": cid or path.stem, "meta": meta, "sections": sections}
 

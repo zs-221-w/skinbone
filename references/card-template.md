@@ -31,7 +31,7 @@ skin: [近黑底, 单一冷白文字, 极细描边, 无衬线, 克制动效]
 bone: [居中单栏, 大标题主导, 四步流程叙事, 三段式价值递进]
 confidence: stable        # draft | stable | proven
 evidence: full            # full | partial | minimal
-use_count: 1
+use_count: 1              # 等于「使用记录」表行数，由 feedback.py log 自动维护
 last_verified: 2026-12-19
 status: active            # active | archived
 
@@ -65,7 +65,7 @@ status: active            # active | archived
 | `bone` | 骨的关键词，3–6 个，用于粗筛。 |
 | `confidence` | **规则可迁移度**：`draft`=未过迁移小样；`stable`=迁移通过；`proven`=多次套用反馈良好。 |
 | `evidence` | **证据完整度**：`full`=色值/字族/布局/动效都核对过；`partial`=拿到色值但字体或动效靠猜；`minimal`=只看到截图或口述。和 `confidence` 独立——规则可能很可迁移，但证据只有一半。 |
-| `use_count` | 套用次数，每次套用后 +1。 |
+| `use_count` | 套用次数 = 「使用记录」表里的行数（含迁移小样行），由 `scripts/feedback.py log` 自动 +1；不要手改，不一致时 `feedback.py reconcile` 按表行数重算。 |
 | `last_verified` | 最近一次核对来源或复验的日期。超过 90 天 `validate.py` 会提醒复核。 |
 | `status` | `active` / `archived`。归档的卡移到 `patterns/archived/` 并在 `index.md` 标注。 |
 | `target_audience` | 可选。适用人群关键词列表，例 `[开发者, 专业操作人员]`。 |
@@ -83,7 +83,7 @@ status: active            # active | archived
 
 - 至少 2 条可迁移规则（「核心方法」里写 2–5 条祈使句规则）；
 - 至少一个清晰的适用场景和一个慎用场景（不能空着或只写「待验证」）；
-- 有迁移小样；`stable` / `proven` 的迁移小样必须写「通过」，`proven` 需 `use_count ≥ 2`（多次真实使用 + 正向反馈）；
+- 有迁移小样；`stable` / `proven` 的迁移小样必须写「通过」；`proven` 需 ≥2 个不同真实项目的成功使用、无失败（由 `feedback.py review` 检查，`promote` 升级）；
 - 来源与采集日期可追溯；`evidence: full` 不能和局限矛盾；
 - 与旧卡方法有明显差异，否则合并；整页卡与模块卡分开，不能用一个 hero 卡代表整页结构。
 
@@ -167,9 +167,14 @@ status: active            # active | archived
 
 ## 使用记录
 
-| 日期 | 用途 | 取了什么（骨/皮/规则） | 反馈 |
-|---|---|---|---|
-| | | | |
+| 日期 | 项目 | 用途 | 取了什么（骨/皮/规则） | 结果 | 反馈 |
+|---|---|---|---|---|---|
+| 2026-12-19 | 项目名或「迁移小样」 | 用在哪个页面/模块/场景 | 取了骨的哪几条、皮的哪一层、改了哪里 | 成功 / 部分 / 失败 / 小样 | 具体发生了什么；问题标签写成 `〔问题：标签〕` |
+
+- 一行一次使用；由 `scripts/feedback.py log <id> ...` 追加，并同步 `use_count` 与 `index.md` 使用次数，不要只改其中一处。
+- `结果` 只能是 `成功` / `部分` / `失败` / `小样`（迁移小样行不算真实项目，不参与 `proven` 判定）。
+- 反馈写具体现象，不写「好用」「一般」。反复出现的问题用 `--issue <标签>` 追加 `〔问题：标签〕`，`feedback.py review` 只把出现 ≥2 次的标签列为「考虑进 anti-patterns / 已知坑」，单次问题只留档。
+- 单次失败不改全局 `taste.md`，也不直接进 `anti-patterns.md`；先回到卡片「慎用场景」或项目记录，重复出现再升级。
 
 ---
 

@@ -58,6 +58,13 @@ python scripts/fetch_page.py <url> --render --screenshots shots/ --out report.js
 python scripts/validate.py
 python scripts/gallery.py
 
+# 反馈闭环：记录使用、汇总、对账、升级
+python scripts/feedback.py log ponytail-dev --project "项目名" --purpose "落地页首屏" \
+  --taken "取骨：一屏一个数字；皮换成暖色纸感" --result success --feedback "具体现象" --issue "问题标签"
+python scripts/feedback.py review
+python scripts/feedback.py reconcile
+python scripts/feedback.py promote <card-id> --to proven
+
 # 项目设计系统体检（检查 MASTER / tokens / 页面继承 / 卡片引用）
 python scripts/validate_project.py <项目根目录>
 
@@ -119,6 +126,7 @@ skinbone/
 │   ├── validate.py             # 库体检（索引/卡片/词表/vendor 快照）
 │   ├── validate_project.py     # 项目设计系统体检（design-system/）
 │   ├── audit_refs.py           # 引用/脚本/画廊/评测/ vendor 漂移审计
+│   ├── feedback.py             # 使用记录 log / 汇总 review / 对账 reconcile / 升级 promote
 │   └── gallery.py              # 生成画廊
 └── vendor/
     ├── ui-ux-pro-max/          # 内嵌的基底技能与本地数据

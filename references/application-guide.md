@@ -93,8 +93,20 @@ python scripts/validate_project.py <项目根目录>
 
 ## 五、回填（阶段 E）
 
-- 在用到的卡片上同步三处：卡片「使用记录」追加一行（日期、用途、取了什么、反馈）；frontmatter 的 `use_count` +1；`index.md` 对应行「使用次数」+1。改完跑 `python scripts/validate.py`。
-- 用户明确不满 → 写进该卡「慎用」并说明原因；若是用户明确稳定的长期偏好（「以后都别用紫渐变」），同时写进 `references/taste.md`；单次项目反馈只写项目 MASTER，不改全局 taste。
-- `proven` 需要多次真实项目使用 + 正向反馈，一次成功不自动升。
-- 反复出现的问题 → 提炼到 `index.md`「已知坑」；反复撞上的俗套或翻车 → 补进 `references/anti-patterns.md`。
+用 `scripts/feedback.py` 跑反馈闭环，不要手改卡片、`use_count`、`index.md` 三处（表是唯一真源）：
+
+```bash
+python scripts/feedback.py log <card-id> --project "项目名" --purpose "页面/模块用途" \
+  --taken "取了什么（骨/皮/规则）" --result success --feedback "具体现象" [--issue "问题标签"]
+python scripts/feedback.py review      # 汇总：成功/部分/失败、真实项目数、proven 候选、单次/重复问题、数据不一致
+python scripts/feedback.py reconcile   # 按「使用记录」行数重算 use_count 与 index 使用次数
+python scripts/feedback.py promote <card-id> --to proven   # 需 ≥2 个不同真实项目成功且无失败
+python scripts/validate.py
+```
+
+- `--result`：`success` / `partial` / `fail` / `trial`（迁移小样写 `--result trial --project "迁移小样：xxx"`，不算真实项目）。
+- `--issue` 可重复；会以 `〔问题：标签〕` 写进反馈单元格。`review` 只把出现 ≥2 次的标签列为「重复问题」，再由人决定写进 `index.md`「已知坑」或 `anti-patterns.md`；单次问题只留档。
+- 单次失败 → 记在该卡「慎用场景」或项目记录，不自动改全局 `taste.md`、不直接进 `anti-patterns.md`；用户明确、稳定的长期偏好（「以后都别用紫渐变」）才写 `references/taste.md`，项目专属偏好写项目 MASTER。
+- `proven` 需多次真实项目使用 + 正向反馈（`review` 的「可升 proven」候选，或 `promote` 检查通过）；一次成功不自动升。
+- 项目专属的颜色 / 组件 / 行为约定 → 项目 `MASTER.md` / tokens，不塞进全局卡。
 - 库有改动后重跑 `python scripts/gallery.py` 刷新 `gallery.html`。
