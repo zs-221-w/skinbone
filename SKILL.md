@@ -115,7 +115,7 @@ python scripts/query.py --scene landing --type section
 
 ### 4. 生成
 
-生成前扫 `references/anti-patterns.md` 避雷清单，核对 `taste.md` 雷区已避开。按 `application-guide.md` 三步流水线：设计计划（含主角声明）→ 反模板自检改掉最像默认套路的一处 → 写代码。
+生成前扫 `references/anti-patterns.md` 避雷清单，核对 `taste.md` 雷区已避开；定皮层时从 `references/style-library.md` 挑 1–2 个方向（不混搭超过两种），精确色值/字族再查 `search.py`。按 `application-guide.md` 三步流水线：设计计划（含主角声明）→ 反模板自检改掉最像默认套路的一处 → 写代码。
 
 直接产出可运行前端代码（默认单文件 HTML，除非用户要特定框架）。翻译卡片规则为具体设计决策，简短说明用了哪几张卡、为什么。保留可访问性与响应式。用户没说内容就用合理占位撑结构。精确配色/字体/UX 规则跑 `search.py`，没覆盖的按 `application-guide.md` 底线。
 
@@ -163,6 +163,7 @@ python scripts/query.py "<关键词>" --tokens dtcg
 - `references/inbox.md` — 学习队列。
 - `references/taste.md` — 口味档案与雷区，套用前必读。
 - `references/anti-patterns.md` — 避雷清单，生成前扫一遍。
+- `references/style-library.md` — 风格/组件库灵感索引（皮层方向 + 组织方式）；套用挑皮层时查，别照搬。
 - `references/card-template.md` — 深卡模板 + 轻卡行格式。
 - `references/extraction-guide.md` — 学习拆解框架。
 - `references/application-guide.md` — 套用混搭规则。

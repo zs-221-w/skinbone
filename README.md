@@ -94,6 +94,7 @@ skinbone/
 │   ├── inbox.md                # 学习队列
 │   ├── taste.md                # 口味档案与雷区
 │   ├── anti-patterns.md        # 反例库
+│   ├── style-library.md        # 风格/组件库灵感索引（挑皮层方向）
 │   ├── card-template.md        # 深卡/轻卡模板
 │   ├── extraction-guide.md     # 学习拆解框架
 │   ├── application-guide.md    # 套用混搭规则
