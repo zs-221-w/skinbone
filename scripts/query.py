@@ -181,7 +181,7 @@ def parse_css_tokens(css):
 
 
 def tokens_to_dtcg(css, card_id):
-    groups = {"$description": "Design tokens exported by web-design-library from card {}".format(card_id)}
+    groups = {"$description": "Design tokens exported by skinbone from card {}".format(card_id)}
     for name, value in parse_css_tokens(css):
         if COLOR_VALUE_RE.match(value):
             group, kind = "color", "color"
@@ -199,7 +199,7 @@ def tokens_to_dtcg(css, card_id):
 def build_tokens_payload(card, fmt):
     css = card.get("tokens_css", "")
     if fmt == "css":
-        return "/* design tokens · card {} · web-design-library */\n{}\n".format(card["id"], css)
+        return "/* design tokens · card {} · skinbone */\n{}\n".format(card["id"], css)
     return json.dumps(tokens_to_dtcg(css, card["id"]), ensure_ascii=False, indent=2) + "\n"
 
 
@@ -260,7 +260,7 @@ def persist_design_system(args, results, dials):
 
     master = """# {project} · 设计系统（MASTER）
 
-> 由 web-design-library 生成于 {today} · 检索词：「{query}」
+> 由 skinbone 生成于 {today} · 检索词：「{query}」
 > 用法：具体页面把与 MASTER 不同的决定写进 `pages/<page>.md`；没写的继承本文件。已存在时默认跳过，需要覆盖加 `--force`。
 
 ## 1. 选定的方法卡

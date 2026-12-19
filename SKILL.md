@@ -1,5 +1,5 @@
 ---
-name: web-design-library
+name: skinbone
 description: 会自己长大的网页设计方法库。把好看的网页拆成可复用的设计方法（皮=配色/字体/动效，骨=结构/导航/交互），分成 10 秒写完的轻卡草稿和过了迁移小样的深卡，按页面用途（scene）/模块用途（slot）与标签分类，之后能按用途或感觉检索、混搭并直接生成前端页面。当用户说「学一下这个网页」「这个页面好看，存起来」「先记一下这个链接」「记下这个设计」「这个好看」「做个像 XXX 那样的页面」「按深色科技风做个落地页」「参考这个网站做个页面」「我的设计库里有什么」「套用刚才那个风格」「换个皮但保留结构」等任何涉及参考网页、学习设计、套用风格的场景时，务必使用本 Skill——哪怕用户没有明确说「模式库」或「Skill」。也适用于用户发来 URL、截图或描述「我喜欢这种感觉」的前端设计任务。
 ---
 
@@ -11,7 +11,7 @@ description: 会自己长大的网页设计方法库。把好看的网页拆成�
 
 本库只负责中间一层——沉淀你认可的设计方法。它不重造别人的轮子：
 
-- **基底（通用设计法规）**：配色、字体、无障碍、UX 规则等静态知识，用本包内嵌的 `ui-ux-pro-max`（`<skill-root>/vendor/ui-ux-pro-max/`）按 domain 检索：`python "<skill-root>/vendor/ui-ux-pro-max/scripts/search.py" "<关键词>" --domain ux|style|color|typography|…`。`<skill-root>` 是本 skill 所在目录（安装时为 `~/.workbuddy/skills/web-design-library`）。它没覆盖的再退回本库的 `application-guide.md` 质量底线与 `anti-patterns.md` 红线；本库只引用它的机制，不改动它的原始数据。
+- **基底（通用设计法规）**：配色、字体、无障碍、UX 规则等静态知识，用本包内嵌的 `ui-ux-pro-max`（`<skill-root>/vendor/ui-ux-pro-max/`）按 domain 检索：`python "<skill-root>/vendor/ui-ux-pro-max/scripts/search.py" "<关键词>" --domain ux|style|color|typography|…`。`<skill-root>` 是本 skill 所在目录（安装时为 `~/.workbuddy/skills/skinbone`）。它没覆盖的再退回本库的 `application-guide.md` 质量底线与 `anti-patterns.md` 红线；本库只引用它的机制，不改动它的原始数据。
 - **方法库（本 skill）**：卡片（轻卡 + 深卡）+ 索引 + 口味档案 + 使用反馈，是你的个人口味，会随投喂和套用持续壮大。
 - **生成层（手艺）**：设计计划 → 反模板自检 → 生成 → 截图复盘，规则见 `references/application-guide.md`。其中反默认套路的校准思路取自 `frontend-design` skill（本包内嵌在 `<skill-root>/vendor/frontend-design/SKILL.md`，需要原文时可查）。
 
