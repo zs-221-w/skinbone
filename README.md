@@ -1,6 +1,6 @@
 <div align="center">
 
-# skinbone
+# skinbone（AI的skills）
 
 **皮骨方法库 · 一个会自己长大的网页设计方法库**
 
@@ -12,6 +12,8 @@
 [![GitHub stars](https://img.shields.io/github/stars/zs-221-w/skinbone?style=flat-square&logo=github&label=Stars&color=0969DA)](https://github.com/zs-221-w/skinbone/stargazers)
 
 </div>
+
+> 希望各位可以逐渐完善此 skill：这是我一个想法——通过学习现在的其他网页，不断累积的前端设计库。
 
 > **它不是收藏夹。** 收藏夹存链接和截图，skinbone 存的是「换个题材还能不能成立」的规则。
 
