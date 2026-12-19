@@ -97,7 +97,7 @@ python scripts/query.py "<关键词>" --variance 8 --motion 3 --density 6   # �
 - 文案写用户能懂的话，CTA 说清点了会发生什么。
 - 主角只有一处，其他装饰能删就删。
 
-更细的静态规则（配色、字族、UX、无障碍）：环境里装了 `ui-ux-pro-max` 就按 domain 检索；没装就按本指南的「质量底线」与 `anti-patterns.md` 的红线执行，本库不复制它的数据库。
+更细的静态规则（配色、字族、UX、无障碍）：用已安装的 `ui-ux-pro-max` 按 domain 检索——`python "C:/Users/lethe/.workbuddy/skills/ui-ux-pro-max/scripts/search.py" "<关键词>" --domain ux|style|color|typography`；它没覆盖的按本指南的「质量底线」与 `anti-patterns.md` 的红线执行，本库不复制它的数据库。
 
 ### 写进项目设计系统（多页面项目）
 

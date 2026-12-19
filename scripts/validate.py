@@ -409,10 +409,17 @@ def check_skill_refs(root, issues):
         add(issues, "ERROR", "SKILL.md", "SKILL.md 不存在")
         return
     text = skill_md.read_text(encoding="utf-8")
-    for token in sorted(set(re.findall(r"(?:references|scripts|assets)/[\w./-]+", text))):
-        token = token.rstrip(".")
-        if token.endswith("/") or "<" in token or ">" in token:
+    seen = set()
+    for match in re.finditer(r"(?:references|scripts|assets)/[\w./-]+", text):
+        token = match.group(0).rstrip(".")
+        start = match.start()
+        # Skip paths that are part of an external/absolute path, e.g.
+        # ".../.workbuddy/skills/ui-ux-pro-max/scripts/search.py".
+        if start > 0 and text[start - 1] in "/\\:":
             continue
+        if token.endswith("/") or "<" in token or ">" in token or token in seen:
+            continue
+        seen.add(token)
         if not (root / token).exists():
             add(issues, "WARN", "SKILL.md", "引用的文件不存在：{}".format(token))
 

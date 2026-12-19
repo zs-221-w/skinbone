@@ -11,9 +11,9 @@ description: 会自己长大的网页设计方法库。把好看的网页拆成�
 
 本库只负责中间一层——沉淀你认可的设计方法。它不重造别人的轮子：
 
-- **基底（通用设计法规）**：配色、字体、无障碍、UX 规则等静态知识，如果环境里装了 `ui-ux-pro-max` 就用它按 domain 检索；没装就按本库的 `application-guide.md` 质量底线与 `anti-patterns.md` 红线判断。本库只引用不复制静态数据。
+- **基底（通用设计法规）**：配色、字体、无障碍、UX 规则等静态知识，已安装 `ui-ux-pro-max`，按 domain 检索它的本地数据（`python "C:/Users/lethe/.workbuddy/skills/ui-ux-pro-max/scripts/search.py" "<关键词>" --domain ux|style|color|typography|…`）。本库只引用不复制静态数据，检索不到时退回本库的 `application-guide.md` 质量底线与 `anti-patterns.md` 红线。
 - **方法库（本 skill）**：卡片（轻卡 + 深卡）+ 索引 + 口味档案 + 使用反馈，是你的个人口味，会随投喂和套用持续壮大。
-- **生成层（手艺）**：设计计划 → 反模板自检 → 生成 → 截图复盘，规则见 `references/application-guide.md`。其中反默认套路的校准思路取自 `frontend-design` skill。
+- **生成层（手艺）**：设计计划 → 反模板自检 → 生成 → 截图复盘，规则见 `references/application-guide.md`。其中反默认套路的校准思路取自 `frontend-design` skill（已安装为独立 skill，路径 `~/.workbuddy/skills/frontend-design/SKILL.md`，需要原文时可查）。
 
 选中卡片后，用基底补精确规则、用生成层约束产出，三者配合而不是互相替代。
 
@@ -204,7 +204,7 @@ python scripts/query.py "<关键词>" --variance 8 --motion 3 --density 6
 - 把卡片里的规则翻译成具体设计决策，并简短说明用了哪几张卡、为什么。
 - 保留可访问性和响应式，这是套用时的底线，不因为「原站没做」就省掉。
 - 若用户没说内容，用合理的占位内容把结构撑起来，方便他自己替换。
-- 精确的配色/字体/UX 规则：环境里装了 `ui-ux-pro-max` 就按需查它，没装就按 `application-guide.md` 的质量底线来，本库不复制它的静态数据。
+- 精确的配色/字体/UX 规则：跑 `python "C:/Users/lethe/.workbuddy/skills/ui-ux-pro-max/scripts/search.py" "<关键词>" --domain ux|style|color|typography` 查已安装的 `ui-ux-pro-max`；它没覆盖的按 `application-guide.md` 质量底线来。本库不复制它的静态数据。
 
 ### 5. 写进项目设计系统（可选，多页面/持续项目时用）
 
