@@ -11,9 +11,9 @@ description: 会自己长大的网页设计方法库。把好看的网页拆成�
 
 本库只负责中间一层——沉淀你认可的设计方法。它不重造别人的轮子：
 
-- **基底（通用设计法规）**：配色、字体、无障碍、UX 规则等静态知识，已安装 `ui-ux-pro-max`，按 domain 检索它的本地数据（`python "C:/Users/lethe/.workbuddy/skills/ui-ux-pro-max/scripts/search.py" "<关键词>" --domain ux|style|color|typography|…`）。本库只引用不复制静态数据，检索不到时退回本库的 `application-guide.md` 质量底线与 `anti-patterns.md` 红线。
+- **基底（通用设计法规）**：配色、字体、无障碍、UX 规则等静态知识，用本包内嵌的 `ui-ux-pro-max`（`<skill-root>/vendor/ui-ux-pro-max/`）按 domain 检索：`python "<skill-root>/vendor/ui-ux-pro-max/scripts/search.py" "<关键词>" --domain ux|style|color|typography|…`。`<skill-root>` 是本 skill 所在目录（安装时为 `~/.workbuddy/skills/web-design-library`）。它没覆盖的再退回本库的 `application-guide.md` 质量底线与 `anti-patterns.md` 红线；本库只引用它的机制，不改动它的原始数据。
 - **方法库（本 skill）**：卡片（轻卡 + 深卡）+ 索引 + 口味档案 + 使用反馈，是你的个人口味，会随投喂和套用持续壮大。
-- **生成层（手艺）**：设计计划 → 反模板自检 → 生成 → 截图复盘，规则见 `references/application-guide.md`。其中反默认套路的校准思路取自 `frontend-design` skill（已安装为独立 skill，路径 `~/.workbuddy/skills/frontend-design/SKILL.md`，需要原文时可查）。
+- **生成层（手艺）**：设计计划 → 反模板自检 → 生成 → 截图复盘，规则见 `references/application-guide.md`。其中反默认套路的校准思路取自 `frontend-design` skill（本包内嵌在 `<skill-root>/vendor/frontend-design/SKILL.md`，需要原文时可查）。
 
 选中卡片后，用基底补精确规则、用生成层约束产出，三者配合而不是互相替代。
 
@@ -204,7 +204,7 @@ python scripts/query.py "<关键词>" --variance 8 --motion 3 --density 6
 - 把卡片里的规则翻译成具体设计决策，并简短说明用了哪几张卡、为什么。
 - 保留可访问性和响应式，这是套用时的底线，不因为「原站没做」就省掉。
 - 若用户没说内容，用合理的占位内容把结构撑起来，方便他自己替换。
-- 精确的配色/字体/UX 规则：跑 `python "C:/Users/lethe/.workbuddy/skills/ui-ux-pro-max/scripts/search.py" "<关键词>" --domain ux|style|color|typography` 查已安装的 `ui-ux-pro-max`；它没覆盖的按 `application-guide.md` 质量底线来。本库不复制它的静态数据。
+- 精确的配色/字体/UX 规则：跑 `python "<skill-root>/vendor/ui-ux-pro-max/scripts/search.py" "<关键词>" --domain ux|style|color|typography` 查本包内嵌的 `ui-ux-pro-max`；它没覆盖的按 `application-guide.md` 质量底线来。本库不改动它的静态数据。
 
 ### 5. 写进项目设计系统（可选，多页面/持续项目时用）
 
@@ -266,6 +266,8 @@ python scripts/query.py "<关键词>" --tokens dtcg                    # W3C DTC
 - `references/extraction-guide.md` — 学习拆解框架：轻卡速记、皮、骨、方法、边界的具体提问清单。
 - `references/application-guide.md` — 套用混搭规则：读约束、旋钮、开工三问、保真度、冲突处理、文案与质量底线、持久化。
 - `references/patterns/` — 深卡存放处，按需加载单张，不要一次全读；归档卡在 `patterns/archived/`。
+- `vendor/ui-ux-pro-max/` — 内嵌的基底技能（原始数据 + 检索脚本 `search.py`），按需查配色/字体/UX/图表/技术栈规则；本包整体拷走时它仍在。
+- `vendor/frontend-design/` — 内嵌的审美指南原文，反模板清单的校准来源。
 - `gallery.html` — 由脚本生成的库画廊（搜索 + 按用途筛 + 按标签筛 + 轻卡/学习队列/配方/已知坑），给人看的视图；每次改库后重跑 `scripts/gallery.py`。
 - `scripts/fetch_page.py` — 抓页面并提取设计线索（CSS 变量、@font-face、`font_stacks`/`font_variables` 解析 var 链、字阶、圆角、断点、颜色、标题、CTA、结构标签、动效）；`--render` 用本机 Chrome/Edge 无头渲染 SPA，`--screenshots DIR` 存桌面/移动截图，无浏览器时自动回退静态。
 - `scripts/query.py` — 按关键词或用途检索卡片并返回命中理由；`--scene` / `--slot` 按页面/模块用途筛选（可单独用），`--type` 筛整页/模块，`--list` 列全库，`--include-drafts` 带轻卡，`--variance/--motion/--density` 设计旋钮，`--tokens css|dtcg` 导出令牌，`--persist` 写项目级 `design-system/MASTER.md`。
