@@ -33,8 +33,9 @@
 | ID | 一句话概括 | 类型 | 用途 | 标签 | 适合 | 慎用 | 置信度 | 证据 | 使用次数 |
 |---|---|---|---|---|---|---|---|---|---|
 | [linear-landing](patterns/linear-landing.md) | 用透明度阶梯建层级，把功能讲成四步流程，超大标题主导首屏 | page | `landing` | `dark` `tech` `minimal` `high-contrast` `typography-led` `negative-space` | 开发者工具/SaaS 落地页；已验证可迁移到人文题材 | 消费品牌、图片主导、信息密集后台 | stable | partial | 1 |
+| [ponytail-dev](patterns/ponytail-dev.md) | 用代码字形拼成的超大数字当主角，左侧编号栏导航，一屏只证明一个指标 | page | `landing` | `dark` `tech` `minimal` `editorial` `typography-led` `grid` | 开发者工具/AI 产品的指标型落地页、数据年报 | 消费情绪品牌、图片主导、信息密集后台 | stable | partial | 0 |
 
-统计：共 1 张卡（stable 1 / proven 0 / draft 0）
+统计：共 2 张卡（stable 2 / proven 0 / draft 0）
 
 ## 配方
 

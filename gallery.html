@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>网页设计方法库 · 1 张卡</title>
+<title>网页设计方法库 · 2 张卡</title>
 <style>
 :root{--bg:#f5f6f8;--surface:#ffffff;--text:#17191f;--muted:#5e6673;--border:#e2e5ea;--faint:#f0f2f5;--accent:#2f5bea;--accent-soft:#e9efff;--warn:#9a4f08;--warn-soft:#fdf1e3;--ok:#1c6b45;--ok-soft:#e6f4ec}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1114;--surface:#16191e;--text:#e7e9ed;--muted:#9aa2ae;--border:#282c33;--faint:#1b1f25;--accent:#8fa8ff;--accent-soft:#1d2747;--warn:#f0b27a;--warn-soft:#2c2118;--ok:#7fd0a3;--ok-soft:#152a20}}
@@ -94,7 +94,7 @@ pre code{background:none;border:none;padding:0;font-size:inherit}
     <p>好看网页的皮与骨，拆成能检索、能混搭、能套用的方法卡。更新于 2026-12-19</p>
   </header>
   <div class="stats">
-    <div><b>1</b><span>深卡（已验证方法）</span></div>
+    <div><b>2</b><span>深卡（已验证方法）</span></div>
     <div><b>0</b><span>轻卡（待深挖草稿）</span></div>
     <div><b>55</b><span>受控标签</span></div>
     <div><b>0</b><span>验证过的配方</span></div>
@@ -104,8 +104,8 @@ pre code{background:none;border:none;padding:0;font-size:inherit}
   <div class="toolbar">
     <input id="q" type="search" placeholder="搜感觉、场景、结构、规则关键词，例如：深色 / 留白 / 流程" aria-label="搜索卡片">
     <div class="tagbar"><span class="hint">按用途筛：</span><button type="button" class="chip" data-usage="" aria-pressed="true">全部</button><button type="button" class="chip" data-usage="landing" aria-pressed="false">landing</button></div>
-    <div class="tagbar"><span class="hint">按标签筛：</span><button type="button" class="chip" data-tag="" aria-pressed="true">全部</button><button type="button" class="chip" data-tag="dark" aria-pressed="false">dark</button><button type="button" class="chip" data-tag="high-contrast" aria-pressed="false">high-contrast</button><button type="button" class="chip" data-tag="minimal" aria-pressed="false">minimal</button><button type="button" class="chip" data-tag="negative-space" aria-pressed="false">negative-space</button><button type="button" class="chip" data-tag="tech" aria-pressed="false">tech</button><button type="button" class="chip" data-tag="typography-led" aria-pressed="false">typography-led</button></div>
-    <div class="resultline">显示 <b id="visible-count">1</b> / 1 张深卡</div>
+    <div class="tagbar"><span class="hint">按标签筛：</span><button type="button" class="chip" data-tag="" aria-pressed="true">全部</button><button type="button" class="chip" data-tag="dark" aria-pressed="false">dark</button><button type="button" class="chip" data-tag="editorial" aria-pressed="false">editorial</button><button type="button" class="chip" data-tag="grid" aria-pressed="false">grid</button><button type="button" class="chip" data-tag="high-contrast" aria-pressed="false">high-contrast</button><button type="button" class="chip" data-tag="minimal" aria-pressed="false">minimal</button><button type="button" class="chip" data-tag="negative-space" aria-pressed="false">negative-space</button><button type="button" class="chip" data-tag="tech" aria-pressed="false">tech</button><button type="button" class="chip" data-tag="typography-led" aria-pressed="false">typography-led</button></div>
+    <div class="resultline">显示 <b id="visible-count">2</b> / 2 张深卡</div>
   </div>
 
   <main class="cards">
@@ -151,6 +151,49 @@ pre code{background:none;border:none;padding:0;font-size:inherit}
 <h5>迁移小样</h5><ul><li>换的题材：独立播客首页（与 Linear 的 SaaS 工具毫不相干）。产物见 <code>web-design-library-workspace/iteration-1/migration-test/podcast.html</code>。</li><li>规则 1（透明度阶梯建层级）：<strong>成立</strong>。用四档 alpha 区分主次，无需引入彩色。</li><li>规则 2（功能讲成流程）：<strong>成立</strong>。原是产品工作流，换成「一期节目怎么诞生」的四步，同样自然。</li><li>规则 3（首屏只做一件事）：<strong>成立</strong>。超大标题 + 一句定位，没有截图和按钮组。</li><li>规则 4（强调色零实体）：<strong>成立</strong>。全靠字号反差和留白。</li><li>失效了什么：原卡依赖「极细描边科技感」这一皮层细节，换成人文题材后显得偏冷，已减弱描边的使用。说明这条属于皮、不是方法，不应写进核心规则。</li><li>结论：<strong>通过</strong>。4 条核心规则全部自然成立，confidence 升为 <code>stable</code>。</li></ul>
 <h5>使用记录</h5><div class="table-wrap"><table><thead><tr><th>日期</th><th>用途</th><th>取了什么</th><th>反馈</th></tr></thead><tbody><tr><td>2026-12-19</td><td>迁移小样：独立播客首页</td><td>取全部 4 条方法规则，皮层减弱描边</td><td>4 条规则成立；科技感描边在人文题材偏冷，已记为皮层局限</td></tr></tbody></table></div></div></details>
   <footer class="path">references/patterns/linear-landing.md</footer>
+</article>
+
+<article class="card" data-tags="dark tech minimal editorial typography-led grid" data-usage="landing" data-search="ponytail-dev ponytail 5 的终端式数字叙事落地页 用代码字形拼成的超大数字当每屏主角，左侧只留编号和短标签导航，一个章节只证明一个指标。 dark tech minimal editorial typography-led grid landing 近黑底 暖白文字 全息渐变高光 等宽字体 代码字形拼成的大数字 左侧章节编号栏 一屏一个量化主张 数字配证据行 结尾两行安装 开发者工具/ai 产品的指标型落地页、数据年报 消费情绪品牌、图片主导、信息密集后台 ## 一句话概括 用代码字形拼成的超大数字当每屏主角，左侧只留编号和短标签导航，一个章节只证明一个指标。 ## 皮（视觉层） - **配色**：近黑底 `--bg: #070606`，暖白文字 `--ink: #efe9dd`；次级文字用 `#cfc8ba` / `#9a9284` / `#6a6358` 四级退晕；描边 `rgba(239,233,221,.1)`。强调色是一段全息渐变 `--holo: linear-gradient(120deg,#7fe3f5,#b49cff,#ff9fd8)`，只出现在大数字和少数关键词上，界面其余部分保持无彩。 - **字体**：正文走系统无衬线栈（`system-ui, -apple-system, segoe ui, roboto, helvetica neue`），代码和大数字走 `jetbrains mono`（`@font-face` 抓到字重范围 100–800）。`font-family: var(--mono)` 在渲染后的 css 里出现 24 次，说明等宽字体是主角，不是点缀。 - **质感**：终端感来自密集字符、细到几乎看不见的网格与描边，不靠卡片阴影或拟物。大数字由代码字形拼出，形式本身就是论据。 - **动效**：抓到 13 条 transition、2 条 animation、keyframes `blink`，时长 2s / 45s / 15s / 3s / 4s / 25s，缓动 `steps(1)` 与 `cubic-bezier(.2,.8,.2,1)`。首屏有 `❚❚ pause motion` 与 `↻ replay`，css 写了 `prefers-reduced-motion: reduce`——动效是可选的，不是强迫观看。 - **留白与密度**：章节之间留大片暗场；正文紧凑，数字极疏。桌面 1440×2400 截图可见每屏几乎只有一个主张。 ## 骨（结构层） - **导航**：顶部极细一行，左侧小写 logo `ponytail`，右侧 `how it works / review / band / benchmark / install / more / stories / soon / github`，不抢首屏。 - **章节节奏**：9 个 section，左侧固定窄栏放 `01 benchmark`、`02 tests`、`03 before / after`、`06 task to pr` 等编号+标签；右侧只讲一件事。顺序是「总论 → benchmark → 测试 → 前后对比 → 浏览器取依赖 → 逐级停止 → review → task to pr → 安装」。 - **信息层级**：每个章节的超大数字是绝对主角（53%、98%、10、100%），标题用两句对仗短句（「half the code. and yet better.」），正文退成灰色小字。 - **网格与响应式**：桌面是「左编号栏 + 右内容」两列；断点 `(max-width:760px)` 出现 4 次，`(max-width:900px)` 3 次，`(max-width:640px)` 2 次，移动端改为单列、编号栏上移。 - **交互套路**：`pause motion` 切换动效、`replay` 重播、`copy` 复制安装命令；证据行可扫描但不展开，结论先行。 ## 核心方法（可迁移规则） 1. **一屏只证明一个数字**：把最想让人记住的指标做成超大字阶主角，并用内容自身的材料构成它（这里是代码字形，换题材就用书脊、票数、足迹）。标题只解释数字，不另起炉灶。 2. **左侧编号栏替代彩色导航**：每个章节用一个两位编号 + 一个短标签定位，靠顺序和字阶建立层级；不要靠色块、胶囊标签或进度条抢注意力。 3. **数字旁边必须放证据**：指标不能只报结论。用「左侧小数字 / 右侧代码或对照值」的并排行，文字压到可读的最低对比度，让人想看时能看到、扫过时不被打扰。 4. **中性色系 + 一处高光**：全页只用一个近黑/暖白体系，把渐变高光留给超大数字与关键词。换到暖色题材时保留「只高亮一处」的结构，颜色可整套换掉。 5. **动效可关**：提供暂停/重播入口，并在 css 里响应 `prefers-reduced-motion`。动效服务于理解，不设置成默认值不可改。 ## 适用场景 开发者工具、ai 编程助手、技术产品的营销/宣传页，尤其适合需要把性能、成本、正确率等量化指标讲清楚的场景。也适合「用数据说话」的年度报告。 ## 慎用场景 - 消费品牌、情绪驱动的生活方式页面——冷硬终端感会显疏离。 - 图片/视频主导的作品集、摄影、电商——本模式把图像压到次要位置。 - 信息密集的后台或文档——超大数字和章节式叙事会妨碍高密度操作。 - 严肃金融、医疗、法律语境里，全息渐变会显得轻浮，应改成单一稳定强调色。 ## 证据 - 来源：https://ponytail.dev，抓取 2026-12-19，渲染后 dom 53,090 字节（`render.used=true`，`msedge.exe`，无 warnings）。 - 实测 css 变量 9 个（含 `--bg`、`--ink`、`--holo`、`--sans`、`--mono`）；颜色统计含 `#0a0909`、`#3b352d`、`#b49cff`、`#d6a8ee` 等。 - 字体：`@font-face` 抓到 jetbrains mono（字重 100–800）；`font_stacks` 显示 `var(--mono)` 出现 24 次、`var(--sans)` 1 次。字号采样 15px / 14px / 12px / 2.5rem / 2rem 等；圆角 999px、18px、4px、8px；断点 760 / 900 / 640 / 700 / 800 / 560px。 - 动效：13 条 transition、2 条 animation、keyframes `blink`，时长 2s/45s/15s 等，响应 `prefers-reduced-motion: reduce`。 - 截图：`web-design-library-workspace/iteration-2/reference-screenshots/ponytail-dev-desktop.png`（1440×2400）与 `ponytail-dev-mobile.png`（390×1600），另补拍 1440×5600 长图核对下半部分。 - **局限**：超大数字的实际字阶由 `clamp()` / `vw` 生成，未逐值核对；动效编排（45s 等长时长具体作用于哪些元素）未逐帧验证；渲染 dom 的标题带装饰字符，正文提取有噪声。故 `evidence: partial`。 ## 设计 tokens 只收录 2026-12-19 实测的 css 变量与字体栈；未核对的字阶、间距、动效时长不写进来。 ```css :root { --bg: #070606; --ink: #efe9dd; --soft: #cfc8ba; --muted: #9a9284; --faint: #6a6358; --line: rgba(239,233,221,.1); --holo: linear-gradient(120deg,#7fe3f5 0%,#b49cff 50%,#ff9fd8 100%); --sans: system-ui,-apple-system,&quot;segoe ui&quot;,roboto,&quot;helvetica neue&quot;,sans-serif; --mono: &quot;jetbrains mono&quot;,ui-monospace,&quot;sf mono&quot;,menlo,consolas,monospace; } ``` ## 迁移小样 - 换的题材：社区旧书店 2025 年报（与 ai 编程工具毫不相干）。产物：`web-design-library-workspace/iteration-2/migration-test/coffee-report.html`。 - 规则 1（一屏一个数字）：**成立**。改成 73% / 120 / 4 三个指标，数字仍是章节主角，背景纹理换成书脊线条。 - 规则 2（左侧编号栏）：**成立**。保留 01/02/03 与短标签，移动端上移为单列。 - 规则 3（数字配证据）：**成立**。右侧代码换成迷你进度条与对照值，仍可扫读。 - 规则 4（一处高光）：**成立**。全息渐变换成陶土色单一强调色，但「只高亮一处」的结构没变——说明颜色属于皮，可换。 - 规则 5（动效可关）：**成立**。加了「暂停动效」按钮并响应 `prefers-reduced-motion`。 - 失效了什么：原站的「代码字形」是皮层表达，换">
+  <header class="card-head">
+    <div>
+      <h3>Ponytail 5 的终端式数字叙事落地页</h3>
+      <div class="meta"><code>ponytail-dev</code><span class="dot">·</span><a href="https://ponytail.dev" target="_blank" rel="noreferrer">ponytail.dev</a></div>
+    </div>
+    <div class="badges">
+      <span class="badge type">整页卡</span>
+      <span class="badge usage">用途 landing</span>
+      <span class="badge conf-stable">stable</span>
+      <span class="badge ev-partial">证据 partial</span>
+      <span class="badge">用 0</span>
+    </div>
+  </header>
+  <p class="summary">用代码字形拼成的超大数字当每屏主角，左侧只留编号和短标签导航，一个章节只证明一个指标。</p>
+  <div class="tagrow"><span class="tag">dark</span><span class="tag">tech</span><span class="tag">minimal</span><span class="tag">editorial</span><span class="tag">typography-led</span><span class="tag">grid</span></div>
+  <div class="skinbone">
+    <div><h4>皮（视觉）</h4><p>近黑底 · 暖白文字 · 全息渐变高光 · 等宽字体 · 代码字形拼成的大数字</p></div>
+    <div><h4>骨（结构）</h4><p>左侧章节编号栏 · 一屏一个量化主张 · 数字配证据行 · 结尾两行安装</p></div>
+  </div>
+  <section class="rules"><h4>核心方法</h4><ol><li><strong>一屏只证明一个数字</strong>：把最想让人记住的指标做成超大字阶主角，并用内容自身的材料构成它（这里是代码字形，换题材就用书脊、票数、足迹）。标题只解释数字，不另起炉灶。</li><li><strong>左侧编号栏替代彩色导航</strong>：每个章节用一个两位编号 + 一个短标签定位，靠顺序和字阶建立层级；不要靠色块、胶囊标签或进度条抢注意力。</li><li><strong>数字旁边必须放证据</strong>：指标不能只报结论。用「左侧小数字 / 右侧代码或对照值」的并排行，文字压到可读的最低对比度，让人想看时能看到、扫过时不被打扰。</li><li><strong>中性色系 + 一处高光</strong>：全页只用一个近黑/暖白体系，把渐变高光留给超大数字与关键词。换到暖色题材时保留「只高亮一处」的结构，颜色可整套换掉。</li><li><strong>动效可关</strong>：提供暂停/重播入口，并在 CSS 里响应 <code>prefers-reduced-motion</code>。动效服务于理解，不设置成默认值不可改。</li></ol></section>
+  <div class="fitgrid">
+    <div class="fit"><h4>适合</h4><p>开发者工具/AI 产品的指标型落地页、数据年报</p></div>
+    <div class="fit avoid"><h4>慎用</h4><p>消费情绪品牌、图片主导、信息密集后台</p></div>
+  </div>
+  <details><summary>展开完整卡片（证据 / 迁移小样 / 使用记录 / 设计 tokens…）</summary><div class="full"><h5>证据</h5><ul><li>来源：https://ponytail.dev，抓取 2026-12-19，渲染后 DOM 53,090 字节（<code>render.used=true</code>，<code>msedge.exe</code>，无 warnings）。</li><li>实测 CSS 变量 9 个（含 <code>--bg</code>、<code>--ink</code>、<code>--holo</code>、<code>--sans</code>、<code>--mono</code>）；颜色统计含 <code>#0a0909</code>、<code>#3b352d</code>、<code>#b49cff</code>、<code>#d6a8ee</code> 等。</li><li>字体：<code>@font-face</code> 抓到 JetBrains Mono（字重 100–800）；<code>font_stacks</code> 显示 <code>var(--mono)</code> 出现 24 次、<code>var(--sans)</code> 1 次。字号采样 15px / 14px / 12px / 2.5rem / 2rem 等；圆角 999px、18px、4px、8px；断点 760 / 900 / 640 / 700 / 800 / 560px。</li><li>动效：13 条 transition、2 条 animation、keyframes <code>blink</code>，时长 2s/45s/15s 等，响应 <code>prefers-reduced-motion: reduce</code>。</li><li>截图：<code>web-design-library-workspace/iteration-2/reference-screenshots/ponytail-dev-desktop.png</code>（1440×2400）与 <code>ponytail-dev-mobile.png</code>（390×1600），另补拍 1440×5600 长图核对下半部分。</li><li><strong>局限</strong>：超大数字的实际字阶由 <code>clamp()</code> / <code>vw</code> 生成，未逐值核对；动效编排（45s 等长时长具体作用于哪些元素）未逐帧验证；渲染 DOM 的标题带装饰字符，正文提取有噪声。故 <code>evidence: partial</code>。</li></ul>
+<h5>设计 tokens</h5><p>只收录 2026-12-19 实测的 CSS 变量与字体栈；未核对的字阶、间距、动效时长不写进来。</p>
+<pre><code>:root {
+  --bg: #070606;
+  --ink: #efe9dd;
+  --soft: #cfc8ba;
+  --muted: #9a9284;
+  --faint: #6a6358;
+  --line: rgba(239,233,221,.1);
+  --holo: linear-gradient(120deg,#7fe3f5 0%,#b49cff 50%,#ff9fd8 100%);
+  --sans: system-ui,-apple-system,&quot;Segoe UI&quot;,Roboto,&quot;Helvetica Neue&quot;,sans-serif;
+  --mono: &quot;JetBrains Mono&quot;,ui-monospace,&quot;SF Mono&quot;,Menlo,Consolas,monospace;
+}</code></pre>
+<h5>迁移小样</h5><ul><li>换的题材：社区旧书店 2025 年报（与 AI 编程工具毫不相干）。产物：<code>web-design-library-workspace/iteration-2/migration-test/coffee-report.html</code>。</li><li>规则 1（一屏一个数字）：<strong>成立</strong>。改成 73% / 120 / 4 三个指标，数字仍是章节主角，背景纹理换成书脊线条。</li><li>规则 2（左侧编号栏）：<strong>成立</strong>。保留 01/02/03 与短标签，移动端上移为单列。</li><li>规则 3（数字配证据）：<strong>成立</strong>。右侧代码换成迷你进度条与对照值，仍可扫读。</li><li>规则 4（一处高光）：<strong>成立</strong>。全息渐变换成陶土色单一强调色，但「只高亮一处」的结构没变——说明颜色属于皮，可换。</li><li>规则 5（动效可关）：<strong>成立</strong>。加了「暂停动效」按钮并响应 <code>prefers-reduced-motion</code>。</li><li>失效了什么：原站的「代码字形」是皮层表达，换题材后必须替换成该题材自身的材料（书脊），否则只是装饰。</li><li>结论：<strong>通过</strong>。5 条规则全部自然成立，confidence 从 <code>draft</code> 升为 <code>stable</code>。</li></ul>
+<h5>使用记录</h5><div class="table-wrap"><table><thead><tr><th>日期</th><th>用途</th><th>取了什么</th><th>反馈</th></tr></thead><tbody><tr><td>2026-12-19</td><td>迁移小样：社区旧书店年报</td><td>取全部 5 条方法规则；皮层换成暖色纸感与书脊纹理</td><td>5 条规则成立；代码字形属于皮，换题材后需替换</td></tr></tbody></table></div></div></details>
+  <footer class="path">references/patterns/ponytail-dev.md</footer>
 </article>
   </main>
   <p id="empty" class="empty-note" hidden>没有匹配的卡片，换个关键词或清掉标签筛选。</p>
