@@ -1,0 +1,957 @@
+#!/usr/bin/env python3
+"""Query the web design pattern library and return the best-fitting cards.
+
+Usage:
+    python query.py "深色 克制 技术感"
+    python query.py "pricing table" --type section --top 5
+    python query.py "深色 落地页"
+    python query.py --scene landing
+    python query.py --scene admin --slot table
+    python query.py "表格" --slot table --type section
+    python query.py --include-drafts "深色 科技"
+    python query.py --list
+    python query.py "深色" --json
+    python query.py "深色 克制 技术感" --variance 8 --motion 6 --density 4
+    python query.py "深色 科技" --tokens css --out tokens.css
+    python query.py "深色 科技" --tokens dtcg
+    python query.py "深色 科技" --persist ./my-site -p "My Site" --page home
+
+Reads (all relative to the skill root = parent of this script's folder):
+    references/index.md       controlled tag vocabulary + index table + recipes
+    references/patterns/*.md  deep cards (frontmatter + body + optional "设计 tokens" section)
+    references/drafts.md      light draft cards
+
+Scoring is intentionally simple and transparent: every hit records why it
+matched. When nothing matches the script says so instead of inventing an
+answer. Only the Python standard library is used.
+"""
+
+import argparse
+import datetime
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+# Natural-language (mostly Chinese) words -> controlled tags from index.md.
+# Keys with CJK characters are also matched as substrings of a query token, so
+# "深色科技感" resolves to dark + tech even without spaces.
+SYNONYMS = {
+    # 色调
+    "深色": ["dark"], "暗色": ["dark"], "暗黑": ["dark"], "黑色": ["dark"], "黑底": ["dark"], "夜间": ["dark"], "暗色系": ["dark"],
+    "浅色": ["light"], "亮色": ["light"], "白色": ["light"], "白底": ["light"], "明亮": ["light"],
+    "高对比": ["high-contrast"], "强对比": ["high-contrast"],
+    "低饱和": ["muted"], "灰调": ["muted"], "素雅": ["muted"],
+    "暖色": ["warm"], "暖调": ["warm"], "温暖": ["warm"],
+    "冷色": ["cool"], "冷调": ["cool"], "冷峻": ["cool"],
+    "单色": ["monochrome"], "同色系": ["monochrome"],
+    "鲜艳": ["vivid"], "高饱和": ["vivid"], "多彩": ["vivid"], "浓烈": ["vivid"],
+    # 气质
+    "极简": ["minimal"], "简约": ["minimal"], "简洁": ["minimal"], "克制": ["minimal", "muted"],
+    "大胆": ["bold"], "强烈": ["bold"],
+    "报刊": ["editorial"], "杂志": ["editorial"], "编辑感": ["editorial"], "杂志风": ["editorial"], "报刊式": ["editorial"],
+    "粗野": ["brutalist"], "野兽派": ["brutalist"],
+    "活泼": ["playful"], "有趣": ["playful"], "俏皮": ["playful"], "可爱": ["playful"],
+    "奢华": ["luxury"], "高端": ["luxury"], "精致": ["luxury"], "高级": ["luxury"],
+    "科技": ["tech"], "技术": ["tech"], "技术感": ["tech"], "科技感": ["tech"], "开发者": ["tech"], "工具感": ["tech"],
+    "自然": ["organic"], "有机": ["organic"], "手作": ["organic"],
+    "复古": ["retro"], "怀旧": ["retro"],
+    "瑞士": ["swiss"], "国际主义": ["swiss"],
+    # 页面用途（scene）
+    "落地页": ["landing"], "首页": ["landing"], "营销页": ["landing"], "宣传页": ["landing"], "推广页": ["landing"],
+    "官网": ["website"], "企业站": ["website"], "品牌站": ["website"], "品牌官网": ["website"],
+    "应用界面": ["app-ui"], "产品界面": ["app-ui"], "界面": ["app-ui"], "工作台": ["app-ui"],
+    "后台": ["admin"], "管理后台": ["admin"], "控制台": ["admin"], "管理系统": ["admin"],
+    "看板": ["dashboard"], "仪表盘": ["dashboard"], "数据面板": ["dashboard"], "数据看板": ["dashboard"],
+    "文档": ["docs"], "说明文档": ["docs"], "帮助中心": ["docs"],
+    "博客": ["content"], "文章页": ["content"], "资讯": ["content"], "内容页": ["content"],
+    "电商": ["commerce"], "商城": ["commerce"], "购物": ["commerce"], "商品": ["commerce"], "结账": ["commerce"],
+    "作品集": ["portfolio"], "个人站": ["portfolio"], "个人主页": ["portfolio"],
+    "登录": ["auth"], "注册": ["auth"], "引导": ["auth"], "身份验证": ["auth"],
+    "定价": ["pricing"], "套餐": ["pricing"], "价格页": ["pricing"], "价格表": ["pricing"],
+    # 模块用途（slot）
+    "导航": ["nav"], "菜单": ["nav"], "顶栏": ["nav"],
+    "首屏": ["hero"], "头图": ["hero"], "主视觉": ["hero"],
+    "功能": ["features"], "卖点": ["features"], "功能块": ["features"], "特性": ["features"],
+    "评价": ["testimonial"], "用户评价": ["testimonial"], "案例": ["testimonial"], "口碑": ["testimonial"],
+    "行动号召": ["cta"], "转化区": ["cta"], "转化": ["cta"],
+    "页脚": ["footer"], "底部": ["footer"], "脚注": ["footer"],
+    "表格": ["table"], "列表": ["table"], "数据表": ["table"],
+    "表单": ["form"], "填写": ["form"], "输入": ["form"],
+    "空态": ["empty-state"], "空状态": ["empty-state"], "无数据": ["empty-state"], "错误态": ["empty-state"],
+    "指标": ["stats"], "数字": ["stats"], "统计": ["stats"], "数据卡": ["stats"],
+    "常见问题": ["faq"], "问答": ["faq"], "FAQ": ["faq"],
+    # 结构
+    "单栏": ["single-column"], "单列": ["single-column"],
+    "双栏": ["split-screen"], "分屏": ["split-screen"], "左右分栏": ["split-screen"],
+    "便当": ["bento"], "格子": ["bento"],
+    "网格": ["grid"], "时间线": ["timeline"],
+    "满屏": ["full-bleed"], "全屏": ["full-bleed"], "通栏": ["full-bleed"],
+    "侧边栏": ["sidebar"], "侧栏": ["sidebar"],
+    "卡片堆叠": ["card-stack"], "卡片流": ["card-stack"],
+    # 手段
+    "字体主导": ["typography-led"], "大字": ["typography-led"], "排版主导": ["typography-led"], "字为主": ["typography-led"],
+    "图片主导": ["image-led"], "大图": ["image-led"], "摄影": ["image-led"],
+    "动效": ["motion-led"], "动画": ["motion-led"], "动态": ["motion-led"],
+    "数据密集": ["data-dense"], "信息密集": ["data-dense"], "密集": ["data-dense"],
+    "留白": ["negative-space"], "大留白": ["negative-space"],
+    "描边": ["outline"], "线框": ["outline"],
+    "玻璃": ["glass"], "毛玻璃": ["glass"],
+}
+
+SPLIT_RE = re.compile(r"[\s,，、;；/|+]+")
+CONFIDENCE_WEIGHT = {"proven": 1.15, "stable": 1.0, "draft": 0.85}
+DRAFT_WEIGHT = 0.7
+MIN_SCORE = 3.0
+# Mutually exclusive tag pairs inside the controlled vocabulary. A query that
+# clearly asks for one side should not surface a card that only has the other.
+CONFLICTS = [
+    ("dark", "light"), ("warm", "cool"), ("minimal", "bold"),
+    ("monochrome", "vivid"), ("single-column", "split-screen"),
+]
+
+# Design dials: optional 1-10 knobs the caller sets on top of the card rules.
+DIALS = {
+    "variance": (
+        (3, "低 1–3：居中、对称、极简版式；不破格，自由度只花在材质与字体上"),
+        (7, "中 4–7：常规现代版式，允许最多一处轻微破格（错位或不对称留白）"),
+        (10, "高 8–10：非对称、错位、强尺度对比；明确打破对称，但只破一处"),
+    ),
+    "motion": (
+        (3, "低 1–3：只做交互反馈微动效（≤150ms），不做入场动画"),
+        (7, "中 4–7：一次编排的入场（150–400ms，ease-out），卡片不做全员 hover 动画"),
+        (10, "高 8–10：允许复杂编排（滚动驱动 / pin / flip），但全页只保留一个高潮，且必须尊重 prefers-reduced-motion"),
+    ),
+    "density": (
+        (3, "低 1–3：大留白，间距尺度 24–96px，适合营销页 / 作品集"),
+        (7, "中 4–7：标准间距尺度 16–64px"),
+        (10, "高 8–10：紧凑，间距尺度 8–32px，适合后台 / 数据密集页面"),
+    ),
+}
+
+COLOR_VALUE_RE = re.compile(r"^(#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)|hsla?\([^)]*\))$")
+DIMENSION_RE = re.compile(r"^-?\d*\.?\d+(px|rem|em|%|vh|vw|s|ms|deg|ch)$")
+
+
+def out(text):
+    """Write UTF-8 safely even on Windows consoles."""
+    sys.stdout.buffer.write((text + "\n").encode("utf-8"))
+    sys.stdout.buffer.flush()
+
+
+def err(text):
+    """Write diagnostics to stderr without polluting redirected stdout."""
+    sys.stderr.buffer.write((text + "\n").encode("utf-8"))
+    sys.stderr.buffer.flush()
+
+
+def dial_value(text):
+    value = int(text)
+    if not 1 <= value <= 10:
+        raise argparse.ArgumentTypeError("必须在 1–10 之间")
+    return value
+
+
+def dial_guidance(name, value):
+    for upper, text in DIALS[name]:
+        if value <= upper:
+            return text
+    return DIALS[name][-1][1]
+
+
+def collect_dials(args):
+    dials = {}
+    for name in ("variance", "motion", "density"):
+        value = getattr(args, name, None)
+        if value is not None:
+            dials[name] = {"value": value, "guidance": dial_guidance(name, value)}
+    return dials
+
+
+def parse_css_tokens(css):
+    """Return [(name without --, value)] from a :root-style CSS block."""
+    text = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    tokens = []
+    for match in re.finditer(r"(--[\w-]+)\s*:\s*([^;]+);", text):
+        name = match.group(1)[2:].strip().lower()
+        value = re.sub(r"\s+", " ", match.group(2).strip())
+        tokens.append((name, value))
+    return tokens
+
+
+def tokens_to_dtcg(css, card_id):
+    groups = {"$description": "Design tokens exported by web-design-library from card {}".format(card_id)}
+    for name, value in parse_css_tokens(css):
+        if COLOR_VALUE_RE.match(value):
+            group, kind = "color", "color"
+        elif name.startswith("font"):
+            group, kind = "font", "fontFamily"
+        elif DIMENSION_RE.match(value):
+            group, kind = "dimension", "dimension"
+        else:
+            group, kind = "other", "string"
+        leaf = name[len(group) + 1:] if name.startswith(group + "-") else name
+        groups.setdefault(group, {})[leaf] = {"$type": kind, "$value": value}
+    return groups
+
+
+def build_tokens_payload(card, fmt):
+    css = card.get("tokens_css", "")
+    if fmt == "css":
+        return "/* design tokens · card {} · web-design-library */\n{}\n".format(card["id"], css)
+    return json.dumps(tokens_to_dtcg(css, card["id"]), ensure_ascii=False, indent=2) + "\n"
+
+
+def slugify(name, fallback="project"):
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    if slug:
+        return slug
+    return "{}-{}".format(fallback, hashlib.md5(name.encode("utf-8")).hexdigest()[:6])
+
+
+def write_text(path, content, force):
+    if path.exists() and not force:
+        return "skipped"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+    return "written"
+
+
+def persist_design_system(args, results, dials):
+    """Write design-system/<slug>/MASTER.md (+tokens, optional page override)."""
+    persist_dir = Path(args.persist).resolve()
+    project = (args.project or persist_dir.name or "project").strip()
+    base = persist_dir / "design-system" / slugify(project)
+    today = datetime.date.today().isoformat()
+    chosen = results[: args.top]
+
+    card_lines = []
+    for card in chosen:
+        if card["is_draft"]:
+            card_lines.append("| {} | 轻卡（未验证，仅灵感） | - | - | {} | {} |".format(
+                card["id"], card["summary"], card["path"]))
+        else:
+            card_lines.append("| {} | {} | {} | {} | {} | {} |".format(
+                card["id"], card["type"], card["confidence"], card["evidence"], card["summary"], card["path"]))
+    card_table = "\n".join(card_lines) or "| _(未命中)_ | | | | | |"
+
+    dial_lines = []
+    for name in ("variance", "motion", "density"):
+        if name in dials:
+            dial_lines.append("- `{}` = {}：{}".format(name, dials[name]["value"], dials[name]["guidance"]))
+    dial_block = "\n".join(dial_lines) if dial_lines else "- 未设置：按卡片默认（variance 5 / motion 5 / density 5）"
+
+    token_note = "- 未导出（首选卡片没有登记「设计 tokens」小节）"
+    token_files = []
+    top_token = next((c for c in chosen if not c["is_draft"] and c.get("tokens_css")), None)
+    if top_token:
+        token_files.append((base / "tokens.css", build_tokens_payload(top_token, "css")))
+        token_files.append((base / "tokens.json", build_tokens_payload(top_token, "dtcg")))
+        token_note = "- `tokens.css` / `tokens.json`（来自卡片 `{}` 的「设计 tokens」小节）".format(top_token["id"])
+
+    page_name = (args.page or "").strip()
+    safe_page = ""
+    if page_name:
+        safe_page = re.sub(r"[^\w\u4e00-\u9fff-]+", "-", page_name).strip("-") or "page"
+        page_note = "| {} | pages/{}.md | 待写 |".format(page_name, safe_page)
+    else:
+        page_note = "| _(待补充)_ | | |"
+
+    master = """# {project} · 设计系统（MASTER）
+
+> 由 web-design-library 生成于 {today} · 检索词：「{query}」
+> 用法：具体页面把与 MASTER 不同的决定写进 `pages/<page>.md`；没写的继承本文件。已存在时默认跳过，需要覆盖加 `--force`。
+
+## 1. 选定的方法卡
+
+| 卡片 | 类型 | 置信度 | 证据 | 摘要 | 卡片路径 |
+|---|---|---|---|---|---|
+{card_table}
+
+- 取用前先读卡片正文（路径见上），按规则原文执行；「慎用场景」和 taste.md 雷区优先。
+- 回填：使用后同步卡片「使用记录」、frontmatter `use_count` 和 index 行，跑 `validate.py`。
+
+## 2. 设计旋钮（叠在卡片规则之上）
+
+{dial_block}
+
+## 3. 已导出 tokens
+
+{token_note}
+
+## 4. 设计计划（套用时填写）
+
+- 题材：
+- 受众：
+- 唯一任务：
+- 配色（4–6 个 hex）：
+- 字族与角色：
+- 布局概念：
+- 主角声明（全页只有哪一处让人记住）：
+- 反模板自检：改掉了哪一处默认套路：
+
+## 5. 本项目补充红线
+
+- 对照 `references/taste.md` 与 `references/anti-patterns.md`；这里只记本项目特有的补充。
+
+## 6. 页面清单
+
+| 页面 | 覆盖文件 | 状态 |
+|---|---|---|
+{page_note}
+""".format(
+        project=project, today=today, query=(args.query or "").strip(),
+        card_table=card_table, dial_block=dial_block, token_note=token_note, page_note=page_note,
+    )
+
+    status = write_text(base / "MASTER.md", master, args.force)
+    err("{} {}".format("已写入" if status == "written" else "已存在，跳过（加 --force 覆盖）", base / "MASTER.md"))
+    for path, content in token_files:
+        st = write_text(path, content, args.force)
+        err("{} {}".format("已写入" if st == "written" else "已存在，跳过（加 --force 覆盖）", path))
+    if page_name and safe_page:
+        page_md = """# {project} · 页面覆盖：{page}
+
+> 继承 `../MASTER.md`。只写下与 MASTER 不同的决定；没写的全部按 MASTER 执行。
+
+## 本页目标
+
+- 唯一任务：
+- 与其他页面不同的地方：
+
+## 与 MASTER 不同的决定
+
+- 配色 / 字体 / 布局 / 密度 / 动效：
+
+## 本页用到的模块卡（type: section）
+
+-
+""".format(project=project, page=page_name)
+        page_path = base / "pages" / "{}.md".format(safe_page)
+        pst = write_text(page_path, page_md, args.force)
+        err("{} {}".format("已写入" if pst == "written" else "已存在，跳过（加 --force 覆盖）", page_path))
+
+
+def has_cjk(text):
+    return any("\u4e00" <= ch <= "\u9fff" for ch in text)
+
+
+def split_sections(md):
+    sections = {}
+    current = ""
+    buf = []
+    for line in md.splitlines():
+        if line.startswith("## "):
+            sections[current] = "\n".join(buf)
+            current = line[3:].strip()
+            buf = []
+        else:
+            buf.append(line)
+    sections[current] = "\n".join(buf)
+    return sections
+
+
+def parse_frontmatter(text):
+    match = re.match(r"^---\s*\n(.*?)\n---\s*(?:\n|$)", text, re.S)
+    if not match:
+        return {}
+    data = {}
+    for raw in match.group(1).splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or ":" not in line:
+            continue
+        key, _, val = line.partition(":")
+        key = key.strip()
+        val = val.strip()
+        # Strip trailing inline comments ("page   # page | section").
+        val = re.sub(r"\s+#.*$", "", val).strip()
+        if val.startswith("[") and val.endswith("]"):
+            items = [item.strip().strip("'\"") for item in val[1:-1].split(",")]
+            data[key] = [item for item in items if item]
+        else:
+            data[key] = val.strip("'\"")
+    return data
+
+
+def strip_frontmatter(text):
+    return re.sub(r"^---\s*\n.*?\n---\s*(?:\n|$)", "", text, count=1, flags=re.S)
+
+
+def parse_table(section_text):
+    """Return (header, rows) for the first markdown table in the section."""
+    header = None
+    rows = []
+    for raw in section_text.splitlines():
+        line = raw.strip()
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if all(re.fullmatch(r":?-{2,}:?", cell) for cell in cells if cell):
+            continue
+        if header is None:
+            header = cells
+            continue
+        rows.append(cells)
+    return header, rows
+
+
+def col_index(header, *keywords):
+    for idx, name in enumerate(header or []):
+        low = name.lower()
+        if any(kw.lower() in low for kw in keywords):
+            return idx
+    return None
+
+
+def cell(row, idx):
+    if idx is None or idx >= len(row):
+        return ""
+    return row[idx].strip()
+
+
+def backticked(text):
+    return re.findall(r"`([^`]+)`", text or "")
+
+
+def is_placeholder(row):
+    """True when a table row is empty or only carries placeholder text like _(暂无)_."""
+    if not row:
+        return True
+    for value in row:
+        cleaned = value.strip("_*()（） ` ")
+        if cleaned and "暂无" not in cleaned and "待补充" not in cleaned:
+            return False
+    return True
+
+
+def load_vocab_groups(index_text):
+    """Map each **group** line of the vocabulary section to its backticked tokens.
+
+    The section has two kinds of groups: style tags (色调/气质/结构/手段) and
+    usage groups (页面用途 scene / 模块用途 slot). The group label keeps the
+    Chinese name, e.g. {"色调": {...}, "页面用途（scene）": {...}}.
+    """
+    sections = split_sections(index_text)
+    vocab_text = sections.get("受控标签词表", "")
+    groups = {}
+    for line in vocab_text.splitlines():
+        match = re.match(r"^\s*\*\*([^*]+)\*\*\s*[：:]\s*(.+)$", line)
+        if not match:
+            continue
+        label = match.group(1).strip()
+        tokens = set(backticked(match.group(2)))
+        if not tokens:
+            continue
+        # "页面用途（scene）" -> "scene"; "模块用途（slot）" -> "slot"; otherwise keep label
+        group = label
+        for key in ("scene", "slot"):
+            if key in label:
+                group = key
+                break
+        groups[group] = tokens
+    return groups
+
+
+def load_vocab(index_text):
+    """All controlled tokens (style tags + usage scenes/slots) as a flat set."""
+    tokens = set()
+    for group in load_vocab_groups(index_text).values():
+        tokens.update(group)
+    return tokens
+
+
+def parse_usage_cell(text):
+    """Read the 用途 column: `landing` for a page card, `landing` / `hero` for a section card."""
+    tokens = [t.strip() for t in backticked(text) if t.strip()]
+    if not tokens:
+        return "", ""
+    if len(tokens) >= 2:
+        return tokens[0], tokens[1]
+    return tokens[0], ""
+
+
+def load_index(index_text):
+    sections = split_sections(index_text)
+    rows = {}
+    header, table_rows = parse_table(sections.get("卡片清单", ""))
+    for row in table_rows:
+        if is_placeholder(row):
+            continue
+        id_cell = cell(row, col_index(header, "ID"))
+        link = re.search(r"\[([^\]]+)\]\(([^)]+)\)", id_cell)
+        if not link:
+            continue
+        card_id, path = link.group(1).strip(), link.group(2).strip()
+        scene, slot = parse_usage_cell(cell(row, col_index(header, "用途")))
+        rows[card_id] = {
+            "id": card_id,
+            "path": path,
+            "archived": "archived" in path,
+            "summary": cell(row, col_index(header, "一句话")),
+            "type": cell(row, col_index(header, "类型")),
+            "scene": scene,
+            "slot": slot,
+            "tags": backticked(cell(row, col_index(header, "标签"))),
+            "fit": cell(row, col_index(header, "适合")),
+            "avoid": cell(row, col_index(header, "慎用")),
+            "confidence": cell(row, col_index(header, "置信度")),
+            "evidence": cell(row, col_index(header, "证据")),
+            "use_count": cell(row, col_index(header, "使用次数")),
+        }
+    return rows
+
+
+def load_deep_cards(root):
+    ref = root / "references"
+    index_text = (ref / "index.md").read_text(encoding="utf-8") if (ref / "index.md").exists() else ""
+    index_rows = load_index(index_text)
+    cards = []
+    patterns_dir = ref / "patterns"
+    if patterns_dir.exists():
+        for path in sorted(patterns_dir.glob("*.md")):
+            raw = path.read_text(encoding="utf-8")
+            meta = parse_frontmatter(raw)
+            body = strip_frontmatter(raw)
+            sections = split_sections(body)
+            summary = ""
+            for line in sections.get("一句话概括", "").splitlines():
+                if line.strip():
+                    summary = line.strip()
+                    break
+            rules_text = ""
+            for heading, content in sections.items():
+                if heading.startswith("核心方法"):
+                    rules_text = content.strip()
+                    break
+            tokens_css = ""
+            for heading, content in sections.items():
+                if heading.startswith("设计 tokens") or heading.startswith("设计令牌"):
+                    fence = re.search(r"```(?:css)?\s*\n(.*?)```", content, re.S)
+                    tokens_css = (fence.group(1) if fence else content).strip()
+                    break
+            row = index_rows.get(meta.get("id", path.stem), {})
+            use_count = 0
+            try:
+                use_count = int(meta.get("use_count") or row.get("use_count") or 0)
+            except ValueError:
+                use_count = 0
+            cards.append({
+                "id": meta.get("id", path.stem),
+                "name": meta.get("name", path.stem),
+                "type": meta.get("type") or row.get("type") or "page",
+                "scene": (meta.get("scene") or row.get("scene") or "").strip().strip("`"),
+                "slot": (meta.get("slot") or row.get("slot") or "").strip().strip("`"),
+                "summary": summary or row.get("summary", ""),
+                "rules_text": rules_text.lower(),
+                "tokens_css": tokens_css,
+                "tags": meta.get("tags") or row.get("tags") or [],
+                "skin": meta.get("skin") or [],
+                "bone": meta.get("bone") or [],
+                "confidence": meta.get("confidence") or row.get("confidence") or "draft",
+                "evidence": meta.get("evidence") or row.get("evidence") or "minimal",
+                "use_count": use_count,
+                "fit": row.get("fit", ""),
+                "avoid": row.get("avoid", ""),
+                "path": "references/patterns/{}".format(path.name),
+                "is_draft": False,
+            })
+    return cards, index_text
+
+
+def load_drafts(root):
+    ref = root / "references"
+    drafts = []
+    path = ref / "drafts.md"
+    if not path.exists():
+        return drafts
+    sections = split_sections(path.read_text(encoding="utf-8"))
+    active = sections.get("草稿清单", "")
+    if not active:
+        active = path.read_text(encoding="utf-8").split("## 已归档")[0]
+    header, rows = parse_table(active)
+    i_id = col_index(header, "ID")
+    i_src = col_index(header, "来源")
+    i_sum = col_index(header, "一句话")
+    i_tags = col_index(header, "标签")
+    i_date = col_index(header, "捕获日期", "日期")
+    for row in rows:
+        if is_placeholder(row):
+            continue
+        draft_id = cell(row, i_id).strip("` ")
+        if not draft_id:
+            continue
+        drafts.append({
+            "id": draft_id,
+            "source": cell(row, i_src).strip("<> "),
+            "summary": cell(row, i_sum),
+            "tags": backticked(cell(row, i_tags)),
+            "captured": cell(row, i_date),
+            "path": "references/drafts.md",
+            "is_draft": True,
+            "type": "draft",
+            "scene": "",
+            "slot": "",
+            "name": draft_id,
+            "confidence": "draft",
+            "evidence": "minimal",
+            "use_count": 0,
+            "skin": [],
+            "bone": [],
+            "fit": "",
+            "avoid": "",
+        })
+    return drafts
+
+
+def token_tags(token, vocab):
+    """Resolve a raw query token to controlled tags."""
+    token_low = token.lower()
+    tags = set()
+    if token_low in vocab:
+        tags.add(token_low)
+    for key, mapped in SYNONYMS.items():
+        key_low = key.lower()
+        if token_low == key_low:
+            tags.update(t for t in mapped if t in vocab)
+        elif has_cjk(key) and len(key) >= 2 and key in token:
+            tags.update(t for t in mapped if t in vocab)
+    return tags
+
+
+def analyze_query(query, vocab):
+    tokens = []
+    seen = set()
+    for raw in SPLIT_RE.split(query):
+        raw = raw.strip().lower()
+        if not raw or raw in seen:
+            continue
+        seen.add(raw)
+        tokens.append({"token": raw, "tags": sorted(token_tags(raw, vocab))})
+    return tokens
+
+
+DIAL_DESC = {
+    "variance": "1=居中克制 / 10=大胆不对称",
+    "motion": "1=克制微动效 / 10=复杂编排",
+    "density": "1=大留白 / 10=信息密集",
+}
+VARIANCE_BOLD = {"bold", "brutalist", "bento"}
+VARIANCE_CALM = {"minimal", "swiss", "single-column"}
+
+
+def dial_adjust(card, dials):
+    """Apply 1-10 design dials on top of a matched card. Returns (bonus, reasons).
+
+    Dials never create a match on their own (they run after the base score has
+    passed the threshold); they only re-rank cards that already fit.
+    """
+    if not dials:
+        return 0.0, []
+    tags = set(card["tags"])
+    bonus = 0.0
+    reasons = []
+
+    def scaled(value):
+        # 5-6 is neutral; each point away from 5.5 moves the bonus by 0.4, capped at 1.8
+        return max(-1.8, min(1.8, (value - 5.5) * 0.4))
+
+    variance = dials.get("variance")
+    if variance is not None and abs(scaled(variance)) >= 0.8:
+        v = scaled(variance)
+        if v > 0 and tags & VARIANCE_BOLD:
+            bonus += v
+            reasons.append("旋钮 variance={} 偏大胆 → 卡片大胆(+{:.1f})".format(variance, v))
+        elif v > 0 and tags & VARIANCE_CALM:
+            bonus -= v
+            reasons.append("旋钮 variance={} 偏大胆 → 卡片太克制(-{:.1f})".format(variance, v))
+        elif v < 0 and tags & VARIANCE_CALM:
+            bonus += abs(v)
+            reasons.append("旋钮 variance={} 偏克制 → 卡片克制(+{:.1f})".format(variance, abs(v)))
+        elif v < 0 and tags & VARIANCE_BOLD:
+            bonus -= abs(v)
+            reasons.append("旋钮 variance={} 偏克制 → 卡片太大胆(-{:.1f})".format(variance, abs(v)))
+
+    motion = dials.get("motion")
+    if motion is not None and abs(scaled(motion)) >= 0.8:
+        m = scaled(motion)
+        if m > 0 and "motion-led" in tags:
+            bonus += m
+            reasons.append("旋钮 motion={} 要动效 → 卡片动效主导(+{:.1f})".format(motion, m))
+        elif m < 0 and "motion-led" in tags:
+            bonus -= abs(m)
+            reasons.append("旋钮 motion={} 要克制 → 卡片动效主导(-{:.1f})".format(motion, abs(m)))
+
+    density = dials.get("density")
+    if density is not None and abs(scaled(density)) >= 0.8:
+        d = scaled(density)
+        if d > 0 and "data-dense" in tags:
+            bonus += d
+            reasons.append("旋钮 density={} 要密集 → 数据密集(+{:.1f})".format(density, d))
+        elif d > 0 and "negative-space" in tags:
+            bonus -= d
+            reasons.append("旋钮 density={} 要密集 → 卡片大留白(-{:.1f})".format(density, d))
+        elif d < 0 and "negative-space" in tags:
+            bonus += abs(d)
+            reasons.append("旋钮 density={} 要留白 → 卡片大留白(+{:.1f})".format(density, abs(d)))
+        elif d < 0 and "data-dense" in tags:
+            bonus -= abs(d)
+            reasons.append("旋钮 density={} 要留白 → 卡片信息密集(-{:.1f})".format(density, abs(d)))
+
+    return bonus, reasons
+
+
+def score_card(card, tokens, dials=None):
+    score = 0.0
+    reasons = []
+    card_tags = set(card["tags"])
+    card_usage = {u for u in (card.get("scene"), card.get("slot")) if u}
+    asked_tags = {t for item in tokens for t in item["tags"]}
+    skin_text = " ".join(card["skin"]).lower()
+    bone_text = " ".join(card["bone"]).lower()
+    name_text = "{} {}".format(card["name"], card["id"]).lower()
+    summary = card["summary"].lower()
+    fit = card["fit"].lower()
+    avoid = card["avoid"].lower()
+    rules_text = card.get("rules_text", "")
+
+    for item in tokens:
+        token = item["token"]
+        tag_hits = sorted(set(item["tags"]) & card_tags)
+        if tag_hits:
+            score += 5.0 * len(tag_hits)
+            reasons.append("标签 " + "/".join(tag_hits))
+        usage_hits = sorted(set(item["tags"]) & card_usage)
+        if usage_hits:
+            score += 6.0 * len(usage_hits)
+            reasons.append("用途 " + "/".join(usage_hits))
+        if item["tags"]:
+            # Tag-mapped tokens are scored through tags only, so the same word
+            # is not counted twice via free-text fields.
+            continue
+        if token in skin_text:
+            score += 2.0
+            reasons.append("皮:" + token)
+        if token in bone_text:
+            score += 2.0
+            reasons.append("骨:" + token)
+        if token in name_text:
+            score += 1.5
+            reasons.append("名:" + token)
+        if token in summary:
+            score += 1.5
+            reasons.append("简介:" + token)
+        if token in fit:
+            score += 1.0
+            reasons.append("适合:" + token)
+        if token in rules_text:
+            score += 1.5
+            reasons.append("规则:" + token)
+        if token in avoid:
+            score -= 2.0
+            reasons.append("慎用提到(-):" + token)
+
+    for a, b in CONFLICTS:
+        if a in asked_tags and b not in asked_tags and b in card_tags and a not in card_tags:
+            score -= 4.0
+            reasons.append("冲突:要{}但卡片是{}(-)".format(a, b))
+        elif b in asked_tags and a not in asked_tags and a in card_tags and b not in card_tags:
+            score -= 4.0
+            reasons.append("冲突:要{}但卡片是{}(-)".format(b, a))
+
+    if score < MIN_SCORE:
+        return 0.0, []
+    weight = DRAFT_WEIGHT if card["is_draft"] else CONFIDENCE_WEIGHT.get(card["confidence"], 0.9)
+    score = score * weight + 0.05 * min(int(card.get("use_count") or 0), 5)
+    bonus, dial_reasons = dial_adjust(card, dials)
+    score += bonus
+    reasons.extend(dial_reasons)
+    if score < MIN_SCORE:
+        return 0.0, []
+    return round(score, 2), reasons
+
+
+def usage_label(card):
+    parts = [p for p in (card.get("scene"), card.get("slot")) if p]
+    return " / ".join(parts)
+
+
+def run_query(root, args):
+    cards, index_text = load_deep_cards(root)
+    vocab = load_vocab(index_text)
+    drafts = load_drafts(root) if args.include_drafts else []
+
+    required_scenes = set()
+    for chunk in getattr(args, "scene", None) or []:
+        required_scenes.update(t.strip() for t in chunk.split(",") if t.strip())
+    required_slots = set()
+    for chunk in getattr(args, "slot", None) or []:
+        required_slots.update(t.strip() for t in chunk.split(",") if t.strip())
+
+    def keep(card):
+        if args.type and card["type"] != args.type:
+            return False
+        if required_scenes and card.get("scene") not in required_scenes:
+            return False
+        if required_slots and card.get("slot") not in required_slots:
+            return False
+        return True
+
+    filter_bits = []
+    if args.type:
+        filter_bits.append("type={}".format(args.type))
+    if required_scenes:
+        filter_bits.append("scene={}".format(",".join(sorted(required_scenes))))
+    if required_slots:
+        filter_bits.append("slot={}".format(",".join(sorted(required_slots))))
+
+    list_mode = args.list or (not (args.query and args.query.strip()) and bool(filter_bits))
+    if list_mode:
+        lines = []
+        deep = [c for c in cards if keep(c)]
+        lines.append("深卡 {} 张{}：".format(len(deep), "（筛选：{}）".format("，".join(filter_bits)) if filter_bits else ""))
+        for card in sorted(deep, key=lambda c: (c.get("scene") or "", c.get("slot") or "", c["id"])):
+            lines.append("- {} [{} · 用途 {} · {} · 证据 {} · 用 {} 次] {} — {}".format(
+                card["id"], card["type"], usage_label(card) or "未标", card["confidence"], card["evidence"],
+                card["use_count"], card["summary"] or card["name"],
+                " ".join("`{}`".format(t) for t in card["tags"])))
+        if args.include_drafts:
+            shown_drafts = [d for d in drafts if keep(d)]
+            lines.append("轻卡草稿 {} 张：".format(len(shown_drafts)))
+            for draft in shown_drafts:
+                lines.append("- {} [轻卡 · 未验证] {} — {} （{}）".format(
+                    draft["id"], draft["summary"], " ".join("`{}`".format(t) for t in draft["tags"]), draft["captured"]))
+        out("\n".join(lines))
+        return 0
+
+    if not args.query or not args.query.strip():
+        out("错误：请给出查询关键词，例如：python query.py \"深色 克制 技术感\"；或按用途筛：--scene landing / --slot hero / --list")
+        return 2
+
+    tokens = analyze_query(args.query, vocab)
+    required_tags = set()
+    for chunk in args.tag or []:
+        required_tags.update(t.strip() for t in chunk.split(",") if t.strip())
+    if required_tags:
+        base_keep = keep
+
+        def keep(card):
+            return base_keep(card) and required_tags.issubset(set(card["tags"]))
+
+    dials_meta = collect_dials(args)
+    dial_values = {name: info["value"] for name, info in dials_meta.items()}
+
+    pool = [c for c in cards if keep(c)] + [d for d in drafts if keep(d)]
+    results = []
+    for card in pool:
+        score, reasons = score_card(card, tokens, dial_values or None)
+        if score > 0:
+            card = dict(card)
+            card["score"] = score
+            card["reasons"] = reasons
+            results.append(card)
+    results.sort(key=lambda c: (-c["score"], -int(c.get("use_count") or 0), c["id"]))
+
+    if args.tokens:
+        if not results:
+            err("未命中任何卡片，无法导出 tokens。")
+            return 1
+        card = next((c for c in results[: args.top] if not c["is_draft"] and c.get("tokens_css")), None)
+        if card is None:
+            err("命中的卡片（{}）没有「设计 tokens」小节，无法导出。见 card-template.md 的规范。".format(results[0]["id"]))
+            return 1
+        payload = build_tokens_payload(card, args.tokens)
+        if args.out:
+            Path(args.out).write_text(payload, encoding="utf-8")
+            err("已写入 {}（来自卡片 {}）".format(args.out, card["id"]))
+        else:
+            out(payload.rstrip("\n"))
+        return 0
+
+    if args.persist:
+        if not results:
+            err("未命中任何卡片，未写入 design-system/（先调整关键词，或加 --include-drafts 看轻卡）。")
+        else:
+            persist_design_system(args, results, dials_meta)
+
+    if args.json:
+        matched = []
+        for card in results[: args.top]:
+            item = dict(card)
+            item.pop("rules_text", None)
+            item.pop("tokens_css", None)
+            matched.append(item)
+        payload = {
+            "query": args.query,
+            "tokens": tokens,
+            "matched": matched,
+            "matched_count": len(results),
+            "pool": {"deep_cards": len(cards), "included_drafts": len(drafts)},
+            "dials": dials_meta,
+        }
+        out(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+
+    tag_summary = sorted({t for item in tokens for t in item["tags"]})
+    free_summary = [item["token"] for item in tokens if not item["tags"]]
+    lines = []
+    lines.append("查询：「{}」".format(args.query))
+    lines.append("识别：标签 {}；自由词 {}".format(
+        ", ".join(tag_summary) or "（无）",
+        ", ".join(free_summary) or "（无）"))
+    if dials_meta:
+        lines.append("旋钮：" + "；".join(
+            "{}={}（{}）".format(name, info["value"], info["guidance"]) for name, info in dials_meta.items()))
+    lines.append("")
+    if not results:
+        lines.append("未命中：库里没有匹配的卡（深卡 {} 张{}）。".format(
+            len(cards), "，轻卡 {} 张".format(len(drafts)) if args.include_drafts else "，轻卡未参与检索"))
+        lines.append("下一步：1) 加 --include-drafts 看轻卡草稿（只能当灵感，不能当已验证方法）；")
+        lines.append("        2) 换更短、更贴近词表的关键词重试一次；")
+        lines.append("        3) 仍然没有就如实告诉用户「库里没有」，请用户投喂一个参考，或基于通用设计判断先做。不要硬套。")
+        out("\n".join(lines))
+        return 0
+
+    lines.append("命中 {} 张（显示前 {} 张）：".format(len(results), min(args.top, len(results))))
+    for rank, card in enumerate(results[: args.top], 1):
+        if card["is_draft"]:
+            meta = "轻卡 · 未验证"
+        else:
+            meta = "{} · 用途 {} · {} · 证据 {} · 用 {} 次".format(
+                card["type"], usage_label(card) or "未标", card["confidence"], card["evidence"], card["use_count"])
+        lines.append("{}. {}  [{}]  分数 {:.1f}".format(rank, card["id"], meta, card["score"]))
+        lines.append("   {}".format(card["summary"]))
+        lines.append("   路径: {}".format(card["path"]))
+        lines.append("   命中: {}".format("；".join(card["reasons"])))
+    out("\n".join(lines))
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Query the web design pattern library.")
+    parser.add_argument("query", nargs="?", help="Keywords describing the feeling, scenario or structure you want")
+    parser.add_argument("--top", type=int, default=3, help="Number of results to show (default 3)")
+    parser.add_argument("--type", choices=["page", "section", "draft"], help="Only cards of this type")
+    parser.add_argument("--scene", action="append", help="Only cards for this page purpose (landing / admin / docs / pricing ...), comma separated, repeatable")
+    parser.add_argument("--slot", action="append", help="Only section cards for this module purpose (hero / pricing / table / empty-state ...), comma separated, repeatable")
+    parser.add_argument("--tag", action="append", help="Require these tags (comma separated, repeatable)")
+    parser.add_argument("--include-drafts", action="store_true", help="Also search light draft cards in drafts.md")
+    parser.add_argument("--list", action="store_true", help="List all cards instead of querying")
+    parser.add_argument("--json", action="store_true", help="Machine-readable output")
+    parser.add_argument("--variance", type=dial_value, metavar="1-10", help="Design dial: 1 calm/centered .. 10 bold/asymmetric")
+    parser.add_argument("--motion", type=dial_value, metavar="1-10", help="Design dial: 1 subtle feedback only .. 10 rich choreography")
+    parser.add_argument("--density", type=dial_value, metavar="1-10", help="Design dial: 1 spacious .. 10 data-dense")
+    parser.add_argument("--tokens", choices=["css", "dtcg"], help="Export the top card's design tokens instead of the result list")
+    parser.add_argument("--out", help="With --tokens: write the exported tokens to this file")
+    parser.add_argument("--persist", metavar="DIR", help="Write design-system/<slug>/MASTER.md (+ tokens) under DIR")
+    parser.add_argument("-p", "--project", help="Project name for --persist (default: DIR name)")
+    parser.add_argument("--page", help="With --persist: also create pages/<page>.md override stub")
+    parser.add_argument("--force", action="store_true", help="With --persist/--out: overwrite existing files")
+    parser.add_argument("--skill-root", help="Skill directory (default: parent of scripts/)")
+    args = parser.parse_args()
+    root = Path(args.skill_root).resolve() if args.skill_root else Path(__file__).resolve().parent.parent
+    sys.exit(run_query(root, args))
+
+
+if __name__ == "__main__":
+    main()

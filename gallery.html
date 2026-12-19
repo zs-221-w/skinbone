@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>网页设计方法库 · 1 张卡</title>
+<style>
+:root{--bg:#f5f6f8;--surface:#ffffff;--text:#17191f;--muted:#5e6673;--border:#e2e5ea;--faint:#f0f2f5;--accent:#2f5bea;--accent-soft:#e9efff;--warn:#9a4f08;--warn-soft:#fdf1e3;--ok:#1c6b45;--ok-soft:#e6f4ec}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1114;--surface:#16191e;--text:#e7e9ed;--muted:#9aa2ae;--border:#282c33;--faint:#1b1f25;--accent:#8fa8ff;--accent-soft:#1d2747;--warn:#f0b27a;--warn-soft:#2c2118;--ok:#7fd0a3;--ok-soft:#152a20}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.65 "PingFang SC","Microsoft YaHei",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1060px;margin:0 auto;padding:36px 24px 72px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:ui-monospace,"Cascadia Code",Consolas,Menlo,monospace;font-size:12.5px;background:var(--faint);border:1px solid var(--border);border-radius:4px;padding:1px 5px}
+h1,h2,h3,h4,h5{margin:0;line-height:1.35;font-weight:600}
+h4{font-size:12.5px;color:var(--muted);letter-spacing:.02em;margin-bottom:6px;font-weight:600}
+h5{font-size:13px;margin:16px 0 6px}
+.top h1{font-size:25px;letter-spacing:-.01em}
+.top p{margin:6px 0 0;color:var(--muted)}
+.stats{display:flex;flex-wrap:wrap;gap:20px;margin:18px 0 22px;padding:14px 18px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
+.stats div{display:flex;flex-direction:column;gap:1px}
+.stats b{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--muted)}
+.toolbar{display:flex;flex-direction:column;gap:10px;position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 12px;border-bottom:1px solid var(--border);margin-bottom:20px}
+.toolbar input{width:100%;max-width:420px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:13.5px}
+.toolbar input:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+.tagbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tagbar .hint{font-size:12px;color:var(--muted);margin-right:4px}
+.chip{font:inherit;font-size:12px;line-height:1.4;padding:3px 9px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.chip:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.resultline{font-size:12.5px;color:var(--muted)}
+.cards{display:flex;flex-direction:column;gap:18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px 24px 16px}
+.card-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.card-head h3{font-size:18px;letter-spacing:-.01em}
+.meta{font-size:12.5px;color:var(--muted);margin-top:4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.dot{opacity:.5}
+.badges{display:flex;flex-wrap:wrap;gap:6px}
+.badge{font-size:11.5px;line-height:1.4;padding:2px 8px;border-radius:6px;border:1px solid var(--border);color:var(--muted);white-space:nowrap}
+.badge.type{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.badge.usage{color:var(--text);border-color:var(--border);background:var(--faint);font-family:ui-monospace,Consolas,monospace;font-size:11px}
+.badge.conf-proven,.badge.conf-stable{color:var(--ok);border-color:transparent;background:var(--ok-soft)}
+.badge.conf-draft{color:var(--warn);border-color:transparent;background:var(--warn-soft)}
+.badge.ev-partial,.badge.ev-minimal{color:var(--warn);border-color:transparent;background:var(--warn-soft)}
+.summary{margin:12px 0 10px;font-size:15px;line-height:1.7}
+.tagrow{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.tag{font-size:12px;color:var(--muted);background:var(--faint);border-radius:5px;padding:1px 7px;font-family:ui-monospace,"Cascadia Code",Consolas,monospace}
+.skinbone{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.skinbone>div{background:var(--faint);border-radius:9px;padding:10px 14px}
+.skinbone p{margin:0;font-size:13px}
+.rules{border-left:3px solid var(--accent);padding:2px 0 2px 14px;margin:0 0 16px}
+.rules h4{margin-bottom:4px}
+.rules ol,.rules ul{margin:0;padding-left:20px}
+.rules li{margin:4px 0}
+.fitgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.fit{padding:10px 14px;border-radius:9px;background:var(--ok-soft)}
+.fit.avoid{background:var(--warn-soft)}
+.fit h4{color:inherit;opacity:.75;margin-bottom:2px}
+.fit p{margin:0;font-size:13px}
+details{border-top:1px solid var(--border);padding-top:10px}
+summary{cursor:pointer;font-size:12.5px;color:var(--muted);font-weight:500}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.full{padding-top:6px}
+.full h5:first-child{margin-top:10px}
+.full p{margin:6px 0;font-size:13px}
+.full ul,.full ol{margin:4px 0 8px;padding-left:20px;font-size:13px}
+.path{margin-top:12px;font-size:12px;color:var(--muted);font-family:ui-monospace,Consolas,monospace}
+.table-wrap{overflow-x:auto;margin:4px 0 10px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap}
+.nowrap{white-space:nowrap}
+pre{margin:6px 0;padding:12px 14px;background:var(--faint);border-radius:8px;overflow-x:auto;font-size:12.5px;line-height:1.55}
+pre code{background:none;border:none;padding:0;font-size:inherit}
+.section{margin-top:34px}
+.section>h2{font-size:17px;margin-bottom:12px}
+.section .box{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px 22px}
+.empty-note{color:var(--muted);font-size:13px;margin:0}
+.status{display:inline-block;font-size:12px;border-radius:999px;padding:1px 8px;border:1px solid var(--border)}
+.status-pending{color:var(--warn);background:var(--warn-soft);border-color:transparent}
+.status-done{color:var(--ok);background:var(--ok-soft);border-color:transparent}
+.foot{margin-top:40px;padding-top:14px;border-top:1px solid var(--border);font-size:12px;color:var(--muted)}
+@media (max-width:720px){.wrap{padding:24px 14px 56px}.skinbone,.fitgrid{grid-template-columns:1fr}.card{padding:18px 16px 14px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>网页设计方法库</h1>
+    <p>好看网页的皮与骨，拆成能检索、能混搭、能套用的方法卡。更新于 2026-12-19</p>
+  </header>
+  <div class="stats">
+    <div><b>1</b><span>深卡（已验证方法）</span></div>
+    <div><b>0</b><span>轻卡（待深挖草稿）</span></div>
+    <div><b>55</b><span>受控标签</span></div>
+    <div><b>0</b><span>验证过的配方</span></div>
+    <div><b>0</b><span>队列待看</span></div>
+  </div>
+
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="搜感觉、场景、结构、规则关键词，例如：深色 / 留白 / 流程" aria-label="搜索卡片">
+    <div class="tagbar"><span class="hint">按用途筛：</span><button type="button" class="chip" data-usage="" aria-pressed="true">全部</button><button type="button" class="chip" data-usage="landing" aria-pressed="false">landing</button></div>
+    <div class="tagbar"><span class="hint">按标签筛：</span><button type="button" class="chip" data-tag="" aria-pressed="true">全部</button><button type="button" class="chip" data-tag="dark" aria-pressed="false">dark</button><button type="button" class="chip" data-tag="high-contrast" aria-pressed="false">high-contrast</button><button type="button" class="chip" data-tag="minimal" aria-pressed="false">minimal</button><button type="button" class="chip" data-tag="negative-space" aria-pressed="false">negative-space</button><button type="button" class="chip" data-tag="tech" aria-pressed="false">tech</button><button type="button" class="chip" data-tag="typography-led" aria-pressed="false">typography-led</button></div>
+    <div class="resultline">显示 <b id="visible-count">1</b> / 1 张深卡</div>
+  </div>
+
+  <main class="cards">
+
+<article class="card" data-tags="dark tech minimal high-contrast negative-space typography-led" data-usage="landing" data-search="linear-landing linear 落地页的深色技术感 靠极少的色彩和极大的字号反差建立层级，用「一个流程的四步」代替功能罗列，把产品的专业性演出来而不是说出来。 dark tech minimal high-contrast negative-space typography-led landing 近黑底 单一冷白文字 极细描边 无衬线 克制动效 居中单栏 大标题主导 四步流程叙事 三段式价值递进 开发者工具/saas 落地页；已验证可迁移到人文题材 消费品牌、图片主导、信息密集后台 ## 一句话概括 靠极少的色彩和极大的字号反差建立层级，用「一个流程的四步」代替功能罗列，把产品的专业性演出来而不是说出来。 ## 皮（视觉层） - **配色**：近黑底（抓取统计 #000 出现 19 次，为主色），白色文字，强调色几乎不用实体色，改用透明度分层（#0009 / #0003 / #ffffff08 / #ffffff29 大量出现）。**关系**：不是靠彩色强调，是靠同一色的不同透明度做层级。 - **字体**：无衬线为主，标题字阶极大（首屏主标题），正文紧凑。抓取只拿到 `var(--font-monospace)`，字族细节未取到——**局限**，需截图核对。 - **质感**：极细描边和微弱发光（抓到 `--edge-glow-tint`、`--shine-beam-length`），克制的科技感，不是渐变堆砌。迁移小样发现：这层属于皮，换人文题材会偏冷，套用时按需减弱。 - **动效**：未在静态抓取中体现，需截图核对。 - **留白与密度**：大留白撑住首屏，正文区转紧凑。 ## 骨（结构层） - **导航**：极简，顶部收起，不抢首屏。 - **章节节奏**：首屏一句定位 → 一段流程叙事 → 三段价值递进 → 平台能力。每段职责清晰。 - **信息层级**：首屏超大标题是绝对主角，副标题只做解释。 - **叙事**：把产品讲成一个流程——intake → plan → build → review 四步，用编号呈现（这里编号是真实的序列，合理）。 - **交互套路**：以「learn more →」引导深挖，线索分层展开。 ## 核心方法（可迁移规则） 1. **用透明度而非彩色建立层级**：全页主色只有一个，靠 alpha 阶梯（0.05 / 0.2 / 0.6 / 1）区分主次。换到任何题材都成立，尤其适合深色界面。 2. **把功能翻译成一个流程**：连续 numbered steps 只在内容真是序列时用。产品是「工具」就讲它的工作流，而不是陈列功能清单。 3. **首屏只做一件事**：一个超大标题 + 一句定位，不放截图、不放按钮组。注意力集中在一个点上。 4. **强调色零实体，全靠留白和字号**：不用高饱和色抢注意力，靠字号反差和空间。 ## 适用场景 工具类/saas 产品落地页，尤其是开发者工具、ai 产品、生产力软件。目标用户偏专业、偏技术。 ## 慎用场景 - 消费级、需要情绪感染的品牌（儿童、生活方式）——冷硬克制会显疏离。 - 依赖图片/视频冲击力的内容（摄影、电商）——本模式把图片压到次要。 - 信息密集的后台/文档——大留白和超大字阶不适用。 ## 证据 - 来源：https://linear.app，抓取 2026-12-19 - 标题层级 22 个，css 变量 15 个（含 `--edge-glow-tint`、`--shine-beam-length`、`--button-corner-radius`） - 颜色统计：#000 (19)、#0009 (4)、#0003 (3)、#ffffff08 (2)、#ffffff29 (2) - **局限**：字体声明只抓到 css 变量引用，未取到实际字族；动效、精确布局需截图核对 - **证据完整度（partial）**：色值与 css 变量是实测的，字族与动效未核对——`confidence: stable` 只代表 4 条规则通过了迁移小样，不代表证据齐全 ## 设计 tokens 只收录 2026-12-19 抓取时实测的颜色（原站用 4 位十六进制简写，这里展开成 8 位）；角色名按透明度层级与用途推断。**字族、圆角、间距、动效时长均未核对**，宁可不写也不编——`evidence: partial`。 ```css :root { /* 背景与文字（实测：颜色统计 #000 ×19、#ffffff） */ --color-bg: #000000; --color-text: #ffffff; /* 表面与描边（实测：原站写作 #ffffff08、#ffffff29） */ --color-surface-soft: #ffffff08; --color-border-soft: #ffffff29; /* 遮罩/退后层（实测：原站写作 #0009、#0003） */ --color-scrim-strong: #00000099; --color-scrim-soft: #00000033; } ``` ## 迁移小样 - 换的题材：独立播客首页（与 linear 的 saas 工具毫不相干）。产物见 `web-design-library-workspace/iteration-1/migration-test/podcast.html`。 - 规则 1（透明度阶梯建层级）：**成立**。用四档 alpha 区分主次，无需引入彩色。 - 规则 2（功能讲成流程）：**成立**。原是产品工作流，换成「一期节目怎么诞生」的四步，同样自然。 - 规则 3（首屏只做一件事）：**成立**。超大标题 + 一句定位，没有截图和按钮组。 - 规则 4（强调色零实体）：**成立**。全靠字号反差和留白。 - 失效了什么：原卡依赖「极细描边科技感」这一皮层细节，换成人文题材后显得偏冷，已减弱描边的使用。说明这条属于皮、不是方法，不应写进核心规则。 - 结论：**通过**。4 条核心规则全部自然成立，confidence 升为 `stable`。 ## 使用记录 | 日期 | 用途 | 取了什么 | 反馈 | |---|---|---|---| | 2026-12-19 | 迁移小样：独立播客首页 | 取全部 4 条方法规则，皮层减弱描边 | 4 条规则成立；科技感描边在人文题材偏冷，已记为皮层局限 |">
+  <header class="card-head">
+    <div>
+      <h3>Linear 落地页的深色技术感</h3>
+      <div class="meta"><code>linear-landing</code><span class="dot">·</span><a href="https://linear.app" target="_blank" rel="noreferrer">linear.app</a></div>
+    </div>
+    <div class="badges">
+      <span class="badge type">整页卡</span>
+      <span class="badge usage">用途 landing</span>
+      <span class="badge conf-stable">stable</span>
+      <span class="badge ev-partial">证据 partial</span>
+      <span class="badge">用 1</span>
+    </div>
+  </header>
+  <p class="summary">靠极少的色彩和极大的字号反差建立层级，用「一个流程的四步」代替功能罗列，把产品的专业性演出来而不是说出来。</p>
+  <div class="tagrow"><span class="tag">dark</span><span class="tag">tech</span><span class="tag">minimal</span><span class="tag">high-contrast</span><span class="tag">negative-space</span><span class="tag">typography-led</span></div>
+  <div class="skinbone">
+    <div><h4>皮（视觉）</h4><p>近黑底 · 单一冷白文字 · 极细描边 · 无衬线 · 克制动效</p></div>
+    <div><h4>骨（结构）</h4><p>居中单栏 · 大标题主导 · 四步流程叙事 · 三段式价值递进</p></div>
+  </div>
+  <section class="rules"><h4>核心方法</h4><ol><li><strong>用透明度而非彩色建立层级</strong>：全页主色只有一个，靠 alpha 阶梯（0.05 / 0.2 / 0.6 / 1）区分主次。换到任何题材都成立，尤其适合深色界面。</li><li><strong>把功能翻译成一个流程</strong>：连续 numbered steps 只在内容真是序列时用。产品是「工具」就讲它的工作流，而不是陈列功能清单。</li><li><strong>首屏只做一件事</strong>：一个超大标题 + 一句定位，不放截图、不放按钮组。注意力集中在一个点上。</li><li><strong>强调色零实体，全靠留白和字号</strong>：不用高饱和色抢注意力，靠字号反差和空间。</li></ol></section>
+  <div class="fitgrid">
+    <div class="fit"><h4>适合</h4><p>开发者工具/SaaS 落地页；已验证可迁移到人文题材</p></div>
+    <div class="fit avoid"><h4>慎用</h4><p>消费品牌、图片主导、信息密集后台</p></div>
+  </div>
+  <details><summary>展开完整卡片（证据 / 迁移小样 / 使用记录 / 设计 tokens…）</summary><div class="full"><h5>证据</h5><ul><li>来源：https://linear.app，抓取 2026-12-19</li><li>标题层级 22 个，CSS 变量 15 个（含 <code>--edge-glow-tint</code>、<code>--shine-beam-length</code>、<code>--button-corner-radius</code>）</li><li>颜色统计：#000 (19)、#0009 (4)、#0003 (3)、#ffffff08 (2)、#ffffff29 (2)</li><li><strong>局限</strong>：字体声明只抓到 CSS 变量引用，未取到实际字族；动效、精确布局需截图核对</li><li><strong>证据完整度（partial）</strong>：色值与 CSS 变量是实测的，字族与动效未核对——<code>confidence: stable</code> 只代表 4 条规则通过了迁移小样，不代表证据齐全</li></ul>
+<h5>设计 tokens</h5><p>只收录 2026-12-19 抓取时实测的颜色（原站用 4 位十六进制简写，这里展开成 8 位）；角色名按透明度层级与用途推断。<strong>字族、圆角、间距、动效时长均未核对</strong>，宁可不写也不编——<code>evidence: partial</code>。</p>
+<pre><code>:root {
+  /* 背景与文字（实测：颜色统计 #000 ×19、#ffffff） */
+  --color-bg: #000000;
+  --color-text: #ffffff;
+  /* 表面与描边（实测：原站写作 #ffffff08、#ffffff29） */
+  --color-surface-soft: #ffffff08;
+  --color-border-soft: #ffffff29;
+  /* 遮罩/退后层（实测：原站写作 #0009、#0003） */
+  --color-scrim-strong: #00000099;
+  --color-scrim-soft: #00000033;
+}</code></pre>
+<h5>迁移小样</h5><ul><li>换的题材：独立播客首页（与 Linear 的 SaaS 工具毫不相干）。产物见 <code>web-design-library-workspace/iteration-1/migration-test/podcast.html</code>。</li><li>规则 1（透明度阶梯建层级）：<strong>成立</strong>。用四档 alpha 区分主次，无需引入彩色。</li><li>规则 2（功能讲成流程）：<strong>成立</strong>。原是产品工作流，换成「一期节目怎么诞生」的四步，同样自然。</li><li>规则 3（首屏只做一件事）：<strong>成立</strong>。超大标题 + 一句定位，没有截图和按钮组。</li><li>规则 4（强调色零实体）：<strong>成立</strong>。全靠字号反差和留白。</li><li>失效了什么：原卡依赖「极细描边科技感」这一皮层细节，换成人文题材后显得偏冷，已减弱描边的使用。说明这条属于皮、不是方法，不应写进核心规则。</li><li>结论：<strong>通过</strong>。4 条核心规则全部自然成立，confidence 升为 <code>stable</code>。</li></ul>
+<h5>使用记录</h5><div class="table-wrap"><table><thead><tr><th>日期</th><th>用途</th><th>取了什么</th><th>反馈</th></tr></thead><tbody><tr><td>2026-12-19</td><td>迁移小样：独立播客首页</td><td>取全部 4 条方法规则，皮层减弱描边</td><td>4 条规则成立；科技感描边在人文题材偏冷，已记为皮层局限</td></tr></tbody></table></div></div></details>
+  <footer class="path">references/patterns/linear-landing.md</footer>
+</article>
+  </main>
+  <p id="empty" class="empty-note" hidden>没有匹配的卡片，换个关键词或清掉标签筛选。</p>
+
+  <section class="section">
+    <h2>轻卡草稿（drafts.md）</h2>
+    <div class="box"><p class="empty-note">还没有轻卡。遇到「这个好看、先记着」的网页，会先记在 references/drafts.md 里。</p></div>
+  </section>
+
+  <section class="section">
+    <h2>学习队列（inbox.md）</h2>
+    <div class="box"><p class="empty-note">队列是空的。丢来一个「看看这个」没说怎么处理的链接，会先排在这里。</p></div>
+  </section>
+
+  <section class="section">
+    <h2>配方（验证过的卡组合）</h2>
+    <div class="box"><p class="empty-note">还没有验证过的组合配方。</p></div>
+  </section>
+
+  <section class="section">
+    <h2>已知坑</h2>
+    <div class="box"><p class="empty-note">还没有沉淀出已知坑。</p></div>
+  </section>
+
+  <footer class="foot">
+    由 <code>python scripts/gallery.py</code> 从 <code>references/</code> 生成 · 单文件离线可用 · 修改库后重新生成即可
+  </footer>
+</div>
+<script>
+(function(){
+  var cards=[].slice.call(document.querySelectorAll('article.card'));
+  var tagChips=[].slice.call(document.querySelectorAll('.tagbar .chip[data-tag]'));
+  var usageChips=[].slice.call(document.querySelectorAll('.tagbar .chip[data-usage]'));
+  var input=document.getElementById('q');
+  var count=document.getElementById('visible-count');
+  var empty=document.getElementById('empty');
+  var activeTag='';
+  var activeUsage='';
+  function apply(){
+    var q=(input.value||'').trim().toLowerCase();
+    var shown=0;
+    cards.forEach(function(c){
+      var okTag=!activeTag||(' '+c.dataset.tags+' ').indexOf(' '+activeTag+' ')>=0;
+      var okUsage=!activeUsage||(' '+c.dataset.usage+' ').indexOf(' '+activeUsage+' ')>=0;
+      var okQ=!q||c.dataset.search.indexOf(q)>=0;
+      var show=okTag&&okUsage&&okQ;
+      c.hidden=!show;
+      if(show){shown++;}
+    });
+    count.textContent=shown;
+    empty.hidden=shown>0||cards.length===0;
+  }
+  function wire(list,key){
+    list.forEach(function(ch){
+      ch.addEventListener('click',function(){
+        var current=key==='tag'?activeTag:activeUsage;
+        var value=ch.dataset[key]||'';
+        var next=(current===value)?'':value;
+        if(key==='tag'){activeTag=next;}else{activeUsage=next;}
+        list.forEach(function(x){
+          var on=(x.dataset[key]||'')===next;
+          x.classList.toggle('on',on);
+          x.setAttribute('aria-pressed',on?'true':'false');
+        });
+        apply();
+      });
+    });
+  }
+  wire(tagChips,'tag');
+  wire(usageChips,'usage');
+  input.addEventListener('input',apply);
+})();
+</script>
+</body>
+</html>

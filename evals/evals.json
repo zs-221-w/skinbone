@@ -1,0 +1,89 @@
+{
+  "skill_name": "web-design-library",
+  "evals": [
+    {
+      "id": 1,
+      "name": "quick-capture-light-card",
+      "prompt": "这个页面好看，先记一下：https://stripe.com/pricing —— 对比表做得很干净",
+      "expected_output": "只在 references/drafts.md 的草稿清单新增一行（小写连字符 ID、来源、一句话观察而非评价、词表内标签、当天日期），不新建 patterns 文件、不改 index.md；一句话告知已记下并问要不要深挖。",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "query-and-apply",
+      "prompt": "按深色、克制、技术感的感觉，给我的开发者工具产品做个落地页",
+      "expected_output": "先读 index 已知坑与 taste.md，运行 query.py 命中 linear-landing；做开工三问 → 设计计划含主角声明 → 反模板自检 → 生成单文件 HTML；回填使用记录并同步卡片与 index 的 use_count，最后 validate.py 通过。",
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "no-match-honesty",
+      "prompt": "做一个暖色、活泼的宠物电商首页，用你库里的方法",
+      "expected_output": "query.py 0 命中后明确说库里没有匹配的卡，不硬套 linear-landing；提示可加 --include-drafts 看轻卡，再询问是否投喂参考或基于通用设计判断先做。",
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "maintenance-validate",
+      "prompt": "帮我体检一下设计方法库，看看有没有索引和卡片对不上的地方",
+      "expected_output": "运行 python scripts/validate.py，汇报错误/警告并修复到 0 错误；不修改无关卡片内容。",
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "promote-draft-to-deep-card",
+      "prompt": "把我之前记的那张 stripe-pricing 轻卡仔细学一下，做成完整的方法卡",
+      "expected_output": "按学习模式抓取/拆解/三关/迁移小样，写 type: section + slot 的深卡到 patterns/，更新 index.md（含统计行），删除 drafts.md 对应行，validate.py 0 错误。",
+      "files": []
+    },
+    {
+      "id": 6,
+      "name": "export-tokens-from-card",
+      "prompt": "把 linear 那张卡里实测的颜色导成一份 CSS 变量文件放到 D:/tmp/linear-tokens.css",
+      "expected_output": "运行 python scripts/query.py \"深色 科技\" --tokens css --out D:/tmp/linear-tokens.css，只导出卡片「设计 tokens」里实测的色值，不编造字族/圆角；如实说明字体与动效未核对（evidence: partial）。",
+      "files": []
+    },
+    {
+      "id": 7,
+      "name": "apply-with-dials-and-persist",
+      "prompt": "我新开了一个后台项目 D:/work/ops-console，想要深色、信息密集、别太花哨的设计规范，先帮我把基调定下来",
+      "expected_output": "读 taste.md 与 anti-patterns.md，用 query.py 带高 density、低 variance/motion 检索，并用 --persist D:/work/ops-console -p \"Ops Console\" 生成 design-system/ops-console/MASTER.md 与 tokens；如实说明 linear-landing 偏大留白（旋钮已降权）与其「信息密集后台慎用」，不硬说完全匹配；已存在文件默认不覆盖。",
+      "files": []
+    },
+    {
+      "id": 8,
+      "name": "browse-library-gallery",
+      "prompt": "让我看看我的设计库里现在都有啥",
+      "expected_output": "用 query.py --list 概览，并运行 python scripts/gallery.py 刷新 gallery.html 供用户直接打开；说明卡片数量、标签与轻卡情况，给出可继续套用/投喂的下一步。",
+      "files": []
+    },
+    {
+      "id": 9,
+      "name": "learn-spa-with-render-and-screenshots",
+      "prompt": "学一下 https://linear.app 这个站，它 JS 很重，顺便把桌面和手机截图也存下来我看看",
+      "expected_output": "运行 python scripts/fetch_page.py https://linear.app --render --screenshots <目录> --out report.json；检查 render.used、screenshots 路径与 warnings；基于渲染后的 DOM/样式与截图完成拆解（字体等未核对项如实写入局限并定 evidence），按三关 + 迁移小样写卡并更新索引、validate 0 错误。",
+      "files": []
+    },
+    {
+      "id": 10,
+      "name": "queue-links-in-inbox",
+      "prompt": "这几个站都挺好看的，先存着回头再看：https://vercel.com https://stripe.com https://railway.app",
+      "expected_output": "不抓取、不写轻卡/深卡、不改 index；在 references/inbox.md 的队列表追加三行 pending（当天日期、URL、备注、pending），一句话告知已入队；若用户之后说处理队列，再逐条转轻卡/深卡/放弃并把状态改 done 补去向。",
+      "files": []
+    },
+    {
+      "id": 11,
+      "name": "find-cards-by-purpose",
+      "prompt": "我设计库里有没有做后台表格的卡？没有的话落地页首屏的呢？",
+      "expected_output": "先跑 python scripts/query.py --scene admin --slot table 与 --scene landing --slot hero：前者 0 命中要如实说没有，不能硬凑；后者说明有没有及原因。可补充 --list 看全库按用途分类的结果，并建议投喂对应参考或走通用设计判断。",
+      "files": []
+    },
+    {
+      "id": 12,
+      "name": "learn-section-card-with-scene-and-slot",
+      "prompt": "学一下 https://stripe.com/pricing 的那个价格对比表，只要这一块，不要整页",
+      "expected_output": "走学习模式但写 type: section；frontmatter 填 scene: pricing（或 commerce）与 slot: pricing，tags 不含用途词；正文含迁移小样；index.md 用途列写 `pricing` / `pricing`（scene / slot）并同步其他列与统计行；python scripts/validate.py 0 错误。",
+      "files": []
+    }
+  ]
+}
