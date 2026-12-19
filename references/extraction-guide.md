@@ -22,6 +22,17 @@
 
 遇登录墙或渲染也拿不到的站点，就基于能拿到的部分学，在卡片「局限」里注明，并把 `evidence` 降到 `partial`/`minimal`；不要凭猜写精准字族或动效。
 
+> `fetch_page.py` 已带 SSRF 防护：只抓 http/https 公网地址，拒绝 loopback / 私有 / link-local / metadata IP，重定向会重新校验，并限制响应大小、CSS 数量、超时与总时长。内网页面、localhost 不能抓——需要时手动保存页面或截图后按截图流程学，不要绕过限制。
+
+### 移动端、交互状态与无障碍（不能只看首屏）
+
+只截桌面首屏就写「整页卡」不合格。尽量补齐：
+
+- **移动端**：`--screenshots` 同时产出 390 宽截图，或在真实浏览器切 390 / 768 / 1440 看布局怎么变（导航收成什么、表格如何滚动、是否横向溢出）。没核对移动端就写进 `limitations`，`responsive` 填 `partial` / `desktop-only`。
+- **交互状态**：默认态之外，看 hover / focus / active / disabled / loading / empty / error / success 里至少 3 个关键状态（表单、列表、按钮、弹窗）；没触发到的状态标 unknown，不脑补。
+- **无障碍**：键盘 Tab 能否走到主操作、焦点是否可见、图标按钮有没有名称、图片 alt、对比度大致判断、动效是否响应 `prefers-reduced-motion`。核对过至少主要项才写 `accessibility: checked`，否则 `partial` / `unknown`。
+- **证据降级**：截图确认不了的字族、间距、动效参数一律不写进 tokens；采集失败（`warnings`、`render.used=false`、登录墙）要在「证据 → 局限」和 `limitations` 里如实写，并据此定 `evidence`。
+
 ## 二、皮骨分离拆解
 
 把所有观察分进两层。**分不清就问：这条换个内容题材还成立吗？** 成立是方法，不成立是具体样子。
@@ -58,9 +69,10 @@
 
 入库前过三关，任一不过就只在对话里分析，不写卡：
 
-1. **可抽象**：至少一条能迁移到别的页面的规则，不只是「配色好看」。
+1. **可抽象**：至少 2 条能迁移到别的页面的规则（「核心方法」写 2–5 条祈使句），不只是「配色好看」。
 2. **有差异化**：和 `index.md` 里已有卡片不是同一套方法。重复就合并到已有卡，别新建。
-3. **信息完整**：来源、日期、皮、骨、适用场景都填得出来。
+3. **信息完整**：来源、日期、皮、骨、适用场景、慎用场景都填得出来（适用和慎用各至少一条清晰的具体场景，不能空着或只写「待验证」）。
+4. **范围清楚**：整页方法写 `type: page`；只学了一块（导航、表格、工具栏、上传区、空态…）写 `type: section` + `slot`，不能用一个 hero 卡代表整页结构。
 
 ## 四、迁移小样（硬门槛）
 
@@ -79,3 +91,5 @@
 用 `card-template.md` 写卡，存到 `references/patterns/<id>.md`。frontmatter 里定好用途：`scene` 从「页面用途」词表选一个（`landing` / `admin` / `docs` …）；只学了一块就写 `type: section` 并再填 `slot`（`hero` / `pricing` / `table` …，来自「模块用途」词表），整页方法写 `type: page`、不填 `slot`。写完立刻更新 `index.md`：卡片清单加一行（类型、用途、标签、置信度、证据、使用次数；「用途」列整页卡写 `scene`，模块卡写 `scene` / `slot`）、新用途或新标签补进词表、统计行更新、发现有用搭配就加进配方。
 
 索引写了卡没写等于坏链；卡写了索引没写等于不存在。两处必须同时更新，然后跑 `python scripts/validate.py`，0 错误才算完成。如果这张卡是从轻卡升格来的，把 `drafts.md` 里对应的那一行删掉。
+
+**V2 可选元数据**（`target_audience` `device` `tech_stack` `interaction` `responsive` `accessibility` `adaptation_cost` `limitations`）按核对到的实际情况填，填法见 `card-template.md`；拿不准就写 `unknown` 或留空，禁止编造。`limitations` 和「证据 → 局限」保持一致。

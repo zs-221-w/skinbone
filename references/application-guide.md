@@ -1,8 +1,10 @@
 # 套用指南：从库到页面
 
-## 一、读约束并选卡
+本文件只管「怎么把卡变成页面」。三 Skills 谁听谁的看 `skill-roles.md`；反例与硬底线看 `anti-patterns.md`（唯一权威）。
 
-先读 `index.md` 的「已知坑」、`taste.md` 的偏好与雷区、`anti-patterns.md` 的避雷清单——它们是硬约束，优先级高于卡片默认。然后用脚本检索：
+## 一、读约束并选卡（阶段 B）
+
+先读 `index.md` 的「已知坑」、`taste.md` 的偏好与雷区、`anti-patterns.md` 的避雷清单，以及项目已有的 `design-system/<slug>/MASTER.md`（如有）。优先级按 `skill-roles.md` 的决策链，不在这里另定。然后用脚本检索：
 
 ```bash
 python scripts/query.py "<关键词>"                    # 默认 top 3，带命中理由
@@ -26,14 +28,14 @@ python scripts/query.py "<关键词>" --variance 8 --motion 3 --density 6   # �
 
 - 用户点名参考 → 直接定位到那张卡（`--list` 查 ID）。
 - 用户只描述感觉（「深色、克制、技术感」）→ 按脚本排序挑最贴的 1–3 张，优先 `confidence` 为 `stable`/`proven` 的。
-- 按用途找：知道要做的是后台、文档还是落地页，用 `--scene`；只想要某一块（hero、定价表、空态、表格）用 `--slot`（配 `--type section`）。用途命中会以「用途 xxx」列在命中理由里，权重高于普通标签。
-- 看「证据」列：`partial`/`minimal` 的卡，其皮层精确值（精确色值、字族、动效参数）要谨慎——规则可借用，具体数值按同气质重新选。
-- 脚本 0 命中 → 加 `--include-drafts` 看轻卡（只当灵感，不能当已验证方法）；仍然没有就坦诚说库里没有，问用户要不要投喂新参考；或基于通用判断先做，并说明这次没用库里的卡。
+- 按用途找：`--scene` 找页面，`--slot` 找模块（可配 `--type section`）。查询里点到的用途没命中时脚本会扣分并如实报「没有该用途的卡」，不要硬凑。
+- 看「证据」列：`partial`/`minimal` 的卡，其皮层精确值（色值、字族、动效参数）要谨慎——规则可借用，具体数值按同气质重新选。
+- 0 命中 → 加 `--include-drafts` 看轻卡（只当灵感）；仍然没有就坦诚说库里没有，转入外部研究或通用设计判断，并在 Brief 写明本次没用库卡。
 - 脚本不可用 → 退回直接读 `index.md` 表格按标签匹配。
 
-## 二、开工三问（选卡前后都行，30 秒）
+## 二、开工三问（写进 Design Brief）
 
-取自 `frontend-design` 的 brief 思路——独特的设计来自题材本身，不来自风格标签：
+取自 `frontend-design` 的 brief 思路——独特的设计来自题材本身，不来自风格标签。模板见 `templates/design-brief.md`：
 
 1. **题材**：这个产品/页面到底是什么？行业、内容的真实材料、行话是什么？
 2. **受众与场景**：谁在看、在什么设备上、带着什么任务？
@@ -51,31 +53,21 @@ python scripts/query.py "<关键词>" --variance 8 --motion 3 --density 6   # �
 - 两张皮都想留：只保留主色关系和字族角色，其余按主卡重做。
 - 骨与骨冲突：选信息层级更贴合内容的那套，另一套降级为局部手段。
 - **模块卡（`type: section`）**：只取它覆盖的那一块（hero / nav / pricing / table / 空态…），不把它当整页方案。整页卡定节奏，模块卡替换对应切片。
-- **冲突优先级**：`taste.md` 的雷区 > 卡片「慎用场景」> 卡片默认 > 通用偏好。任何卡片默认都让位于「为这个内容做的正确选择」和可访问性底线。
+- **冲突裁决**：统一按 `skill-roles.md` 的决策优先级（用户要求 > 底线 > 项目 DS > taste > 页面任务 > 卡片 > 检索建议 > AI 默认），这里不另立规则。
 
-## 四、生成流水线
+## 四、生成流水线（阶段 D）
 
-串起三步，顺序不要颠倒：
+1. **Design Brief + 计划**：用 `templates/design-brief.md` 写一屏简报（页面类型、用户与任务、技术约束、采用的卡片与 UX 规则、视觉概念、**唯一主角声明**、布局与信息顺序、关键状态、不采用的套路）。卡片的「设计 tokens」可直接取用：`query.py "<关键词>" --tokens css --out tokens.css` 或 `--tokens dtcg`；多页面项目用 `--persist` 落项目设计系统。
+2. **反模板自检**：对照 `anti-patterns.md` 第一节逐项看，并问自己：**把当前计划想象套在任意另一个主题上——如果照样成立，说明它是默认套路，不是为这个内容做的选择。** 像默认就改掉最显眼的那一处，并说出改了什么。别把清单当反向教条：判断标准是「这是为这个内容做的选择吗」，用户明确点名某种风格时照用户说的做。
+3. **生成代码**：按 Brief 写。已有项目先读现有代码 / 组件 / tokens，优先增量修改；先立颜色、字体、间距、圆角、阴影等 tokens 再写页面。默认单文件 HTML（用户项目是 Vue/React 等则遵循项目技术栈，不擅自切换）。用户没说内容就用合理占位撑结构，但占位也要像真的。
 
-1. **设计计划**：先写紧凑的 token 草案（4–6 个色值、字族角色、一句话布局概念、这个页面凭什么独特），并写一句**主角声明**——整页只有哪一处是让人记住的，其余保持安静。用一两句话说明用了哪几张卡、各取了什么、为什么。动笔前核对 `taste.md` 的雷区都已避开。卡片的「设计 tokens」小节可直接取用：`query.py "<关键词>" --tokens css --out tokens.css` 或 `--tokens dtcg`。
-2. **反模板自检**：把计划过一遍下面这张清单，并对照 `anti-patterns.md` 的避雷表，逐项确认是「为这个内容做的选择」还是「默认套路」。像默认就改掉最显眼的那一处，并说出改了什么。
-3. **生成代码**：按修订后的计划写。默认单文件 HTML（除非用户要特定框架），用占位内容把结构撑起来。
+### 视觉与状态要求
 
-### 反模板自检清单
-
-当前生成式页面高度雷同于这些特征。它们本身不是错的，只有当用户明确点名时才用：
-
-- 米白底（#F4F1EA 附近）+ 高对比衬线大标题 + 陶土色强调（#D97757 附近）。
-- 近黑底 + 单一荧光绿或朱红强调色。
-- 报刊式布局：细分隔线、零圆角、密集多栏。
-- SaaS 卡片套件：等圆角卡片、统一浅灰阴影、渐变 wash 当装饰。
-- 模板 chrome：标题上方 ALL-CAPS 小标签、中点连接的元信息、「WORD — fragment」式标签、小号等宽字体做数据标签、链接末尾加「→」。
-- 只把标题里一个词换色或变斜体；内容不是序列却用 01/02/03 编号。
-- 每个 section 都淡入上滑，每张卡片都做悬停过渡。
-
-自检方法：把当前计划想象成套在任意一个别的主题上——如果照样成立，说明它是默认套路，不是为这个内容做的选择。
-
-**别把清单当反向教条**：判断标准是「这是为这个内容做的选择吗」，而不是「和清单反着来」。为了避开清单而刻意不用衬线、刻意用怪异布局，只会产出另一种同质化。用户明确点名某种风格时按用户说的做。
+- 每页只有一个主要视觉主角，其余元素服务于内容；不把所有内容做成等样式卡片。
+- 动效有目的，支持 `prefers-reduced-motion`；关键操作常驻可见，不依赖 hover。
+- 默认态之外考虑 loading / empty / error / disabled / success。
+- 对比度、焦点、alt、aria-label、触控目标、行宽、字号等硬底线不在这里重复，以 `anti-patterns.md` 红线为准，生成时就要满足。
+- 静态规则（配色、字族、UX、图表、图标）用 `ui-ux-pro-max` 按域检索，路由见 `skill-roles.md`；它没覆盖的按 `anti-patterns.md`。
 
 ### 文案规则
 
@@ -86,44 +78,23 @@ python scripts/query.py "<关键词>" --variance 8 --motion 3 --density 6   # �
 - 错误与空状态给方向而不是情绪：说清发生了什么、怎么修，不道歉、不含糊；空状态是邀请行动。
 - 口语、动词优先、sentence case、不加废话；语气跟品牌和受众匹配。
 
-### 质量底线
-
-不因为「原站没做」就省掉：
-
-- 对比度达标（正文 4.5:1），键盘焦点可见，图片有 alt，图标按钮有标签。
-- 移动端不横向滚动，触控目标 ≥ 44×44px。
-- 动效尊重 `prefers-reduced-motion`，响应操作的动效要显示状态变化。
-- 正文行宽 < 80 字符，字号 16px 起，行高合理。
-- 文案写用户能懂的话，CTA 说清点了会发生什么。
-- 主角只有一处，其他装饰能删就删。
-
-更细的静态规则（配色、字族、UX、无障碍）：用本包内嵌的 `ui-ux-pro-max` 按 domain 检索——`python "<skill-root>/vendor/ui-ux-pro-max/scripts/search.py" "<关键词>" --domain ux|style|color|typography`（`<skill-root>` 为本 skill 所在目录）；它没覆盖的按本指南的「质量底线」与 `anti-patterns.md` 的红线执行，本库不改动它的数据库。
-
 ### 写进项目设计系统（多页面项目）
-
-同一个项目要做到第二、第三个页面时，别每次重新选卡——把这次的决定固化成 `design-system/`（借鉴 `ui-ux-pro-max` 的 MASTER + 页级覆盖）：
 
 ```bash
 python scripts/query.py "<关键词>" --persist <项目根目录> -p "项目名" --page home
+python scripts/validate_project.py <项目根目录>
 ```
 
-产物在 `<项目根目录>/design-system/<slug>/`：
-
-- `MASTER.md`：选定卡表、旋钮、导出的 tokens 说明、设计计划空表（题材/受众/唯一任务/配色/字族/布局/主角声明/反模板自检）、本项目补充红线、页面清单。
-- `tokens.css` / `tokens.json`（首选命中卡有「设计 tokens」小节时才生成；json 为 W3C DTCG 格式）。
-- `pages/<page>.md`：页面级覆盖模板。
-
-规则：
+产物在 `<项目根目录>/design-system/<slug>/`：`MASTER.md`、`tokens.css`、`tokens.json`（首选卡有 tokens 时）、`COMPONENTS.md`、`UX-RULES.md`、`pages/<page>.md`。结构说明见 `templates/project-master.md` 与 `templates/page-spec.md`。
 
 - **已存在就跳过**（stderr 会提示），不加 `--force` 覆盖——除非用户明确要求重来。
 - 做新页面前先读 `MASTER.md` 与 `pages/<page>.md`；有覆盖文件以覆盖为准，没有就继承 MASTER。
 - tokens 只是起点：`evidence: partial/minimal` 的卡缺的值（字族、间距、动效时长）按同气质重新选，不假装有。
 
-## 五、复盘与回填
+## 五、回填（阶段 E）
 
-- 生成后如环境支持，截图看一眼再交付——图比文字更能发现布局问题。
-- 在用到的卡片上同步三处：卡片「使用记录」追加一行（日期、用途、取了什么、反馈）；frontmatter 的 `use_count` +1；`index.md` 对应行「使用次数」+1。改完跑 `python scripts/validate.py` 确认一致。
-- 反馈好且稳定的卡，把 `confidence` 升到 `proven`（同时改 index 行）。
-- 用户明确不满 → 把问题写进该卡「慎用」并说明原因；若是用户的普遍偏好（「以后都别用紫渐变」），同时写进 `references/taste.md`。
-- 反复出现的问题 → 提炼到 `index.md` 的「已知坑」；反复撞上的俗套 → 补进 `references/anti-patterns.md`。
-- 库有改动（使用记录/use_count/新卡/草稿）后重跑 `python scripts/gallery.py` 刷新 `gallery.html`。
+- 在用到的卡片上同步三处：卡片「使用记录」追加一行（日期、用途、取了什么、反馈）；frontmatter 的 `use_count` +1；`index.md` 对应行「使用次数」+1。改完跑 `python scripts/validate.py`。
+- 用户明确不满 → 写进该卡「慎用」并说明原因；若是用户明确稳定的长期偏好（「以后都别用紫渐变」），同时写进 `references/taste.md`；单次项目反馈只写项目 MASTER，不改全局 taste。
+- `proven` 需要多次真实项目使用 + 正向反馈，一次成功不自动升。
+- 反复出现的问题 → 提炼到 `index.md`「已知坑」；反复撞上的俗套或翻车 → 补进 `references/anti-patterns.md`。
+- 库有改动后重跑 `python scripts/gallery.py` 刷新 `gallery.html`。

@@ -359,8 +359,12 @@ def parse_frontmatter(text):
     if not match:
         return {}
     data = {}
-    for raw in match.group(1).splitlines():
+    lines = match.group(1).splitlines()
+    i = 0
+    while i < len(lines):
+        raw = lines[i]
         line = raw.strip()
+        i += 1
         if not line or line.startswith("#") or ":" not in line:
             continue
         key, _, val = line.partition(":")
@@ -371,6 +375,15 @@ def parse_frontmatter(text):
         if val.startswith("[") and val.endswith("]"):
             items = [item.strip().strip("'\"") for item in val[1:-1].split(",")]
             data[key] = [item for item in items if item]
+        elif not val:
+            # YAML-style block list: key: followed by indented "- item" lines.
+            items = []
+            while i < len(lines) and lines[i][:1] in (" ", "\t") and lines[i].strip().startswith("- "):
+                item = lines[i].strip()[2:].strip().strip("'\"")
+                if item:
+                    items.append(item)
+                i += 1
+            data[key] = items if items else ""
         else:
             data[key] = val.strip("'\"")
     return data
@@ -538,12 +551,29 @@ def load_deep_cards(root):
                 use_count = int(meta.get("use_count") or row.get("use_count") or 0)
             except ValueError:
                 use_count = 0
+            def as_list(key):
+                value = meta.get(key)
+                if isinstance(value, list):
+                    return value
+                if isinstance(value, str) and value.strip():
+                    return [value.strip()]
+                return []
+
             cards.append({
                 "id": meta.get("id", path.stem),
                 "name": meta.get("name", path.stem),
                 "type": meta.get("type") or row.get("type") or "page",
                 "scene": (meta.get("scene") or row.get("scene") or "").strip().strip("`"),
                 "slot": (meta.get("slot") or row.get("slot") or "").strip().strip("`"),
+                # Optional V2 metadata (all default to empty for legacy cards).
+                "target_audience": as_list("target_audience"),
+                "device": as_list("device"),
+                "tech_stack": as_list("tech_stack"),
+                "interaction": as_list("interaction"),
+                "responsive": (meta.get("responsive") or "").strip(),
+                "accessibility": (meta.get("accessibility") or "").strip(),
+                "adaptation_cost": (meta.get("adaptation_cost") or "").strip(),
+                "limitations": as_list("limitations"),
                 "summary": summary or row.get("summary", ""),
                 "rules_text": rules_text.lower(),
                 "tokens_css": tokens_css,
@@ -797,6 +827,12 @@ def run_query(root, args):
     required_slots = set()
     for chunk in getattr(args, "slot", None) or []:
         required_slots.update(t.strip() for t in chunk.split(",") if t.strip())
+    required_devices = set()
+    for chunk in getattr(args, "device", None) or []:
+        required_devices.update(t.strip().lower() for t in chunk.split(",") if t.strip())
+    required_audience = set()
+    for chunk in getattr(args, "audience", None) or []:
+        required_audience.update(t.strip().lower() for t in chunk.split(",") if t.strip())
 
     def keep(card):
         if args.type and card["type"] != args.type:
@@ -805,6 +841,15 @@ def run_query(root, args):
             return False
         if required_slots and card.get("slot") not in required_slots:
             return False
+        # V2 optional filters: cards without the metadata do not match.
+        if required_devices:
+            card_devices = {d.lower() for d in (card.get("device") or [])}
+            if not (card_devices & required_devices):
+                return False
+        if required_audience:
+            card_aud = " ".join(card.get("target_audience") or []).lower()
+            if not any(a in card_aud for a in required_audience):
+                return False
         return True
 
     filter_bits = []
@@ -814,6 +859,10 @@ def run_query(root, args):
         filter_bits.append("scene={}".format(",".join(sorted(required_scenes))))
     if required_slots:
         filter_bits.append("slot={}".format(",".join(sorted(required_slots))))
+    if required_devices:
+        filter_bits.append("device={}".format(",".join(sorted(required_devices))))
+    if required_audience:
+        filter_bits.append("audience={}".format(",".join(sorted(required_audience))))
 
     list_mode = args.list or (not (args.query and args.query.strip()) and bool(filter_bits))
     if list_mode:
@@ -950,6 +999,8 @@ def main():
     parser.add_argument("--scene", action="append", help="Only cards for this page purpose (landing / admin / docs / pricing ...), comma separated, repeatable")
     parser.add_argument("--slot", action="append", help="Only section cards for this module purpose (hero / pricing / table / empty-state ...), comma separated, repeatable")
     parser.add_argument("--tag", action="append", help="Require these tags (comma separated, repeatable)")
+    parser.add_argument("--device", action="append", help="Only cards whose optional V2 device list includes this (desktop / tablet / mobile), comma separated, repeatable")
+    parser.add_argument("--audience", action="append", help="Only cards whose optional V2 target_audience mentions this word, comma separated, repeatable")
     parser.add_argument("--include-drafts", action="store_true", help="Also search light draft cards in drafts.md")
     parser.add_argument("--list", action="store_true", help="List all cards instead of querying")
     parser.add_argument("--json", action="store_true", help="Machine-readable output")
