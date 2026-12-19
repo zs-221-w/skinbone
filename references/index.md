@@ -21,10 +21,23 @@
 
 **页面用途（scene）**：`landing`（产品/服务落地页） `website`（品牌官网、企业站） `app-ui`（产品内界面） `admin`（后台、控制台） `dashboard`（数据看板） `docs`（文档、帮助中心） `content`（博客、文章、资讯） `commerce`（电商、商品、结账） `portfolio`（作品集、个人站） `auth`（登录、注册、引导） `pricing`（定价、套餐页）
 
-**模块用途（slot）**：`nav`（导航） `hero`（首屏） `features`（功能/卖点） `pricing`（价格表） `testimonial`（评价/案例） `cta`（行动号召） `footer`（页脚） `table`（表格/列表） `form`（表单） `empty-state`（空态/错误态） `stats`（数字指标） `faq`（常见问题）
+**模块用途（slot）**：`nav`（导航） `hero`（首屏） `features`（功能/卖点） `pricing`（价格表） `testimonial`（评价/案例） `cta`（行动号召） `footer`（页脚） `table`（表格/列表） `toolbar`（工具栏/筛选栏） `form`（表单） `upload`（上传区域/拖放区） `empty-state`（空态/错误态） `stats`（数字指标） `faq`（常见问题）
 
 - `type: page` 的卡必填 `scene`，不填 `slot`；`type: section` 的卡两个都填（`scene` 写它通常用在什么页面，`slot` 写它是哪一块）。
 - 需要新用途时，先加到上面两行词表里再用，别在卡片里自造。旧「场景」标签（`landing` `dashboard` …）已并入这里，不再写进 `tags`。
+
+## 研究重点（收录优先级）
+
+学习新网页时优先收集下列用途的卡；`landing` 已有 2 张，不再作为新增重点。
+
+| 类型 | 重点收录 | 对应字段 |
+|---|---|---|
+| app-ui | 专业工具软件工作台 | `scene: app-ui` |
+| admin | 高质量管理后台 | `scene: admin` |
+| dashboard | 数据密集型仪表盘 | `scene: dashboard` |
+| docs | 技术文档网站 | `scene: docs` |
+| commerce | 产品购买与结账页面 | `scene: commerce` |
+| section | 表格、导航栏、工具栏、上传区域、空状态 | `type: section` + `slot: table / nav / toolbar / upload / empty-state` |
 
 ## 卡片清单
 
@@ -33,7 +46,7 @@
 | ID | 一句话概括 | 类型 | 用途 | 标签 | 适合 | 慎用 | 置信度 | 证据 | 使用次数 |
 |---|---|---|---|---|---|---|---|---|---|
 | [linear-landing](patterns/linear-landing.md) | 用透明度阶梯建层级，把功能讲成四步流程，超大标题主导首屏 | page | `landing` | `dark` `tech` `minimal` `high-contrast` `typography-led` `negative-space` | 开发者工具/SaaS 落地页；已验证可迁移到人文题材 | 消费品牌、图片主导、信息密集后台 | stable | partial | 1 |
-| [ponytail-dev](patterns/ponytail-dev.md) | 用代码字形拼成的超大数字当主角，左侧编号栏导航，一屏只证明一个指标 | page | `landing` | `dark` `tech` `minimal` `editorial` `typography-led` `grid` | 开发者工具/AI 产品的指标型落地页、数据年报 | 消费情绪品牌、图片主导、信息密集后台 | stable | partial | 0 |
+| [ponytail-dev](patterns/ponytail-dev.md) | 用代码字形拼成的超大数字当主角，左侧编号栏导航，一屏只证明一个指标 | page | `landing` | `dark` `tech` `minimal` `editorial` `typography-led` `grid` | 开发者工具/AI 产品的指标型落地页、数据年报 | 消费情绪品牌、图片主导、信息密集后台 | stable | partial | 1 |
 
 统计：共 2 张卡（stable 2 / proven 0 / draft 0）
 

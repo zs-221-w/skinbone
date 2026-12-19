@@ -71,9 +71,11 @@ python scripts/gallery.py
 深卡用两个受控字段回答「用在哪」，写在 frontmatter 并同步到 `index.md` 的「用途」列：
 
 - `scene`（页面用途）：`landing` `website` `app-ui` `admin` `dashboard` `docs` `content` `commerce` `portfolio` `auth` `pricing`
-- `slot`（模块用途，仅 `type: section`）：`nav` `hero` `features` `pricing` `testimonial` `cta` `footer` `table` `form` `empty-state` `stats` `faq`
+- `slot`（模块用途，仅 `type: section`）：`nav` `hero` `features` `pricing` `testimonial` `cta` `footer` `table` `toolbar` `form` `upload` `empty-state` `stats` `faq`
 
 `tags` 只放色调、气质、结构、手段，不再塞用途词。
+
+当前收录重点（详见 `references/index.md`「研究重点」）：`app-ui` 专业工具工作台、`admin` 管理后台、`dashboard` 数据仪表盘、`docs` 技术文档站、`commerce` 购买与结账，以及 `table` `nav` `toolbar` `upload` `empty-state` 五类 section 模块；`landing` 已有 2 张，不再作新增重点。
 
 ### 两套置信度
 

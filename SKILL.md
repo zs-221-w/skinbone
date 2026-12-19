@@ -28,7 +28,8 @@ description: 个人网页设计方法库：把参考网页拆成可迁移的规�
 
 - 轻卡永不直接套用；正式选卡只从深卡选。
 - 升格：写深卡 → 更新 index.md → 删 drafts 行 → 跑 validate.py。
-- 用途字段：`scene`（`landing` `website` `app-ui` `admin` `dashboard` `docs` `content` `commerce` `portfolio` `auth` `pricing`）+ `slot`（仅 `type: section`，词表见 index.md）。`tags` 只放色调/气质/结构/手段。
+- 用途字段：`scene`（`landing` `website` `app-ui` `admin` `dashboard` `docs` `content` `commerce` `portfolio` `auth` `pricing`）+ `slot`（仅 `type: section`，词表见 index.md：`nav` `hero` `features` `pricing` `testimonial` `cta` `footer` `table` `toolbar` `form` `upload` `empty-state` `stats` `faq`）。`tags` 只放色调/气质/结构/手段。
+- 收录优先级见 index.md「研究重点」：`app-ui` / `admin` / `dashboard` / `docs` / `commerce`，以及 `table` `nav` `toolbar` `upload` `empty-state` 模块；`landing` 已有 2 张，不作新增重点。
 - 两套置信度独立：`confidence`（draft→stable→proven）、`evidence`（full/partial/minimal）。
 - 时间告警：轻卡 60 天、深卡 90 天、队列 pending 14 天，validate.py 会报。
 

@@ -96,7 +96,7 @@ pre code{background:none;border:none;padding:0;font-size:inherit}
   <div class="stats">
     <div><b>2</b><span>深卡（已验证方法）</span></div>
     <div><b>0</b><span>轻卡（待深挖草稿）</span></div>
-    <div><b>55</b><span>受控标签</span></div>
+    <div><b>57</b><span>受控标签</span></div>
     <div><b>0</b><span>验证过的配方</span></div>
     <div><b>0</b><span>队列待看</span></div>
   </div>
@@ -164,7 +164,7 @@ pre code{background:none;border:none;padding:0;font-size:inherit}
       <span class="badge usage">用途 landing</span>
       <span class="badge conf-stable">stable</span>
       <span class="badge ev-partial">证据 partial</span>
-      <span class="badge">用 0</span>
+      <span class="badge">用 1</span>
     </div>
   </header>
   <p class="summary">用代码字形拼成的超大数字当每屏主角，左侧只留编号和短标签导航，一个章节只证明一个指标。</p>
@@ -192,7 +192,7 @@ pre code{background:none;border:none;padding:0;font-size:inherit}
   --mono: &quot;JetBrains Mono&quot;,ui-monospace,&quot;SF Mono&quot;,Menlo,Consolas,monospace;
 }</code></pre>
 <h5>迁移小样</h5><ul><li>换的题材：社区旧书店 2025 年报（与 AI 编程工具毫不相干）。产物：<code>web-design-library-workspace/iteration-2/migration-test/coffee-report.html</code>。</li><li>规则 1（一屏一个数字）：<strong>成立</strong>。改成 73% / 120 / 4 三个指标，数字仍是章节主角，背景纹理换成书脊线条。</li><li>规则 2（左侧编号栏）：<strong>成立</strong>。保留 01/02/03 与短标签，移动端上移为单列。</li><li>规则 3（数字配证据）：<strong>成立</strong>。右侧代码换成迷你进度条与对照值，仍可扫读。</li><li>规则 4（一处高光）：<strong>成立</strong>。全息渐变换成陶土色单一强调色，但「只高亮一处」的结构没变——说明颜色属于皮，可换。</li><li>规则 5（动效可关）：<strong>成立</strong>。加了「暂停动效」按钮并响应 <code>prefers-reduced-motion</code>。</li><li>失效了什么：原站的「代码字形」是皮层表达，换题材后必须替换成该题材自身的材料（书脊），否则只是装饰。</li><li>结论：<strong>通过</strong>。5 条规则全部自然成立，confidence 从 <code>draft</code> 升为 <code>stable</code>。</li></ul>
-<h5>使用记录</h5><div class="table-wrap"><table><thead><tr><th>日期</th><th>用途</th><th>取了什么</th><th>反馈</th></tr></thead><tbody><tr><td>2026-12-19</td><td>迁移小样：社区旧书店年报</td><td>取全部 5 条方法规则；皮层换成暖色纸感与书脊纹理</td><td>5 条规则成立；代码字形属于皮，换题材后需替换</td></tr></tbody></table></div></div></details>
+<h5>使用记录</h5><div class="table-wrap"><table><thead><tr><th>日期</th><th>用途</th><th>取了什么</th><th>反馈</th></tr></thead><tbody><tr><td>2026-12-19</td><td>迁移小样：社区旧书店年报</td><td>取全部 5 条方法规则；皮层换成暖色纸感与书脊纹理</td><td>5 条规则成立；代码字形属于皮，换题材后需替换</td></tr><tr><td>2026-12-19</td><td>旅行者号深空遥测档案页</td><td>取全部 5 条骨层规则；借 linear-landing 首屏只做一件事；皮层把全息渐变换成冷蓝极光、只落在数字内部</td><td>5 条规则自然成立；粉紫全息渐变照搬会撞雷区，收窄为冷色后更像遥测读数；编号栏做了真实高亮反馈</td></tr></tbody></table></div></div></details>
   <footer class="path">references/patterns/ponytail-dev.md</footer>
 </article>
   </main>

@@ -61,24 +61,26 @@ SYNONYMS = {
     # 页面用途（scene）
     "落地页": ["landing"], "首页": ["landing"], "营销页": ["landing"], "宣传页": ["landing"], "推广页": ["landing"],
     "官网": ["website"], "企业站": ["website"], "品牌站": ["website"], "品牌官网": ["website"],
-    "应用界面": ["app-ui"], "产品界面": ["app-ui"], "界面": ["app-ui"], "工作台": ["app-ui"],
-    "后台": ["admin"], "管理后台": ["admin"], "控制台": ["admin"], "管理系统": ["admin"],
-    "看板": ["dashboard"], "仪表盘": ["dashboard"], "数据面板": ["dashboard"], "数据看板": ["dashboard"],
-    "文档": ["docs"], "说明文档": ["docs"], "帮助中心": ["docs"],
+    "应用界面": ["app-ui"], "产品界面": ["app-ui"], "界面": ["app-ui"], "工作台": ["app-ui"], "工具软件": ["app-ui"], "专业工具": ["app-ui"], "产品内": ["app-ui"],
+    "后台": ["admin"], "管理后台": ["admin"], "控制台": ["admin"], "管理系统": ["admin"], "运营后台": ["admin"],
+    "看板": ["dashboard"], "仪表盘": ["dashboard"], "数据面板": ["dashboard"], "数据看板": ["dashboard"], "监控面板": ["dashboard"],
+    "文档": ["docs"], "说明文档": ["docs"], "帮助中心": ["docs"], "文档站": ["docs"], "技术文档": ["docs"],
     "博客": ["content"], "文章页": ["content"], "资讯": ["content"], "内容页": ["content"],
-    "电商": ["commerce"], "商城": ["commerce"], "购物": ["commerce"], "商品": ["commerce"], "结账": ["commerce"],
+    "电商": ["commerce"], "商城": ["commerce"], "购物": ["commerce"], "商品": ["commerce"], "结账": ["commerce"], "购买": ["commerce"], "下单": ["commerce"], "商品页": ["commerce"], "结算": ["commerce"],
     "作品集": ["portfolio"], "个人站": ["portfolio"], "个人主页": ["portfolio"],
     "登录": ["auth"], "注册": ["auth"], "引导": ["auth"], "身份验证": ["auth"],
     "定价": ["pricing"], "套餐": ["pricing"], "价格页": ["pricing"], "价格表": ["pricing"],
     # 模块用途（slot）
-    "导航": ["nav"], "菜单": ["nav"], "顶栏": ["nav"],
+    "导航": ["nav"], "导航栏": ["nav"], "菜单": ["nav"], "顶栏": ["nav"], "顶部栏": ["nav"], "菜单栏": ["nav"],
     "首屏": ["hero"], "头图": ["hero"], "主视觉": ["hero"],
     "功能": ["features"], "卖点": ["features"], "功能块": ["features"], "特性": ["features"],
     "评价": ["testimonial"], "用户评价": ["testimonial"], "案例": ["testimonial"], "口碑": ["testimonial"],
     "行动号召": ["cta"], "转化区": ["cta"], "转化": ["cta"],
     "页脚": ["footer"], "底部": ["footer"], "脚注": ["footer"],
     "表格": ["table"], "列表": ["table"], "数据表": ["table"],
+    "工具栏": ["toolbar"], "筛选栏": ["toolbar"], "筛选": ["toolbar"], "操作栏": ["toolbar"], "批量操作": ["toolbar"],
     "表单": ["form"], "填写": ["form"], "输入": ["form"],
+    "上传": ["upload"], "上传区域": ["upload"], "拖放": ["upload"], "拖拽上传": ["upload"], "文件上传": ["upload"],
     "空态": ["empty-state"], "空状态": ["empty-state"], "无数据": ["empty-state"], "错误态": ["empty-state"],
     "指标": ["stats"], "数字": ["stats"], "统计": ["stats"], "数据卡": ["stats"],
     "常见问题": ["faq"], "问答": ["faq"], "FAQ": ["faq"],
@@ -701,7 +703,7 @@ def dial_adjust(card, dials):
     return bonus, reasons
 
 
-def score_card(card, tokens, dials=None):
+def score_card(card, tokens, dials=None, usage_vocab=None):
     score = 0.0
     reasons = []
     card_tags = set(card["tags"])
@@ -725,6 +727,12 @@ def score_card(card, tokens, dials=None):
         if usage_hits:
             score += 6.0 * len(usage_hits)
             reasons.append("用途 " + "/".join(usage_hits))
+        if usage_vocab:
+            # A query that names a page/module purpose should not quietly fall
+            # back to cards of another purpose just because a style tag matched.
+            for missed in sorted((set(item["tags"]) & usage_vocab) - card_usage):
+                score -= 4.0
+                reasons.append("用途 {} 未匹配(-)".format(missed))
         if item["tags"]:
             # Tag-mapped tokens are scored through tags only, so the same word
             # is not counted twice via free-text fields.
@@ -778,7 +786,9 @@ def usage_label(card):
 
 def run_query(root, args):
     cards, index_text = load_deep_cards(root)
+    vocab_groups = load_vocab_groups(index_text)
     vocab = load_vocab(index_text)
+    usage_vocab = vocab_groups.get("scene", set()) | vocab_groups.get("slot", set())
     drafts = load_drafts(root) if args.include_drafts else []
 
     required_scenes = set()
@@ -844,7 +854,7 @@ def run_query(root, args):
     pool = [c for c in cards if keep(c)] + [d for d in drafts if keep(d)]
     results = []
     for card in pool:
-        score, reasons = score_card(card, tokens, dial_values or None)
+        score, reasons = score_card(card, tokens, dial_values or None, usage_vocab)
         if score > 0:
             card = dict(card)
             card["score"] = score
@@ -904,8 +914,13 @@ def run_query(root, args):
             "{}={}（{}）".format(name, info["value"], info["guidance"]) for name, info in dials_meta.items()))
     lines.append("")
     if not results:
-        lines.append("未命中：库里没有匹配的卡（深卡 {} 张{}）。".format(
-            len(cards), "，轻卡 {} 张".format(len(drafts)) if args.include_drafts else "，轻卡未参与检索"))
+        asked_usage = sorted(set(tag_summary) & usage_vocab)
+        if asked_usage:
+            lines.append("未命中：库里没有 {} 用途的卡（深卡 {} 张{}）。".format(
+                " / ".join(asked_usage), len(cards), "，轻卡 {} 张".format(len(drafts)) if args.include_drafts else "，轻卡未参与检索"))
+        else:
+            lines.append("未命中：库里没有匹配的卡（深卡 {} 张{}）。".format(
+                len(cards), "，轻卡 {} 张".format(len(drafts)) if args.include_drafts else "，轻卡未参与检索"))
         lines.append("下一步：1) 加 --include-drafts 看轻卡草稿（只能当灵感，不能当已验证方法）；")
         lines.append("        2) 换更短、更贴近词表的关键词重试一次；")
         lines.append("        3) 仍然没有就如实告诉用户「库里没有」，请用户投喂一个参考，或基于通用设计判断先做。不要硬套。")
