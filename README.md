@@ -240,7 +240,7 @@ skinbone/
 <!-- stats:start -->
 | 维度 | 现状 |
 |---|---|
-| 深卡 | 2 张（stable 2 / proven 0 / draft 0）：`linear-landing`、`ponytail-dev` |
+| 深卡 | 4 张（stable 4 / proven 0 / draft 0）：`ascii-dither-effect-layer`、`linear-landing`、`pointer-tilt-card`、`ponytail-dev` |
 | 轻卡 / 待学队列 / 配方 / 已知坑 | 0 / 0 / 0 / 0 |
 | 体检 | `validate.py` 0 错误 0 警告；`audit_refs.py` 通过 |
 | 配套 | 反馈学习闭环、项目级设计系统模板与体检、单文件离线画廊、核心脚本回归测试 |

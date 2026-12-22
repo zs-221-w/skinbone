@@ -60,8 +60,10 @@
 |---|---|---|---|---|---|---|---|---|---|
 | [linear-landing](patterns/linear-landing.md) | 用透明度阶梯建层级，把功能讲成四步流程，超大标题主导首屏 | page | `landing` | `dark` `tech` `minimal` `high-contrast` `typography-led` `negative-space` | 开发者工具/SaaS 落地页；已验证可迁移到人文题材 | 消费品牌、图片主导、信息密集后台 | stable | partial | 1 |
 | [ponytail-dev](patterns/ponytail-dev.md) | 用代码字形拼成的超大数字当主角，左侧编号栏导航，一屏只证明一个指标 | page | `landing` | `dark` `tech` `minimal` `editorial` `typography-led` `grid` | 开发者工具/AI 产品的指标型落地页、数据年报 | 消费情绪品牌、图片主导、信息密集后台 | stable | partial | 2 |
+| [pointer-tilt-card](patterns/pointer-tilt-card.md) | 作品卡片跟指针轻微 3D 倾斜，横向拖动逐帧旋转同一 3D 物体，相邻帧用 60px 软边遮罩交叉淡化 | section | `app-ui` / `features` | `motion-led` `image-led` `tech` `dark` `grid` | 3D 模型画廊、商品 360° 展示、作品卡片墙 | 没有多视角素材、信息密集列表、纯触屏无 hover、同屏大量卡片 | stable | partial | 1 |
+| [ascii-dither-effect-layer](patterns/ascii-dither-effect-layer.md) | 把指定图片/视频就地重编码成 ASCII 字符画或 Bayer 点阵，七参数共享对象 + 三点垂直遮罩 + 实时面板 | section | `auth` / `hero` | `light` `tech` `image-led` `motion-led` `typography-led` `grid` | 登录页视觉区、作品集背景、图片/视频封面加质感 | 承载关键信息的图片、高频细节照片、性能敏感长列表、电商主图 | stable | partial | 1 |
 
-统计：共 2 张卡（stable 2 / proven 0 / draft 0）
+统计：共 4 张卡（stable 4 / proven 0 / draft 0）
 
 ## 配方
 
