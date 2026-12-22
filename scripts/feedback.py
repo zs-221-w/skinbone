@@ -3,32 +3,43 @@
 
 Usage:
     python feedback.py log <card-id> --project NAME --purpose TEXT --taken TEXT \
-        --result success|partial|fail|trial --feedback TEXT [--issue TAG ...] [--date YYYY-MM-DD]
+        --feedback TEXT [--result unrated|success|partial|fail|trial] \
+        [--verified-by user|test --evidence TEXT] [--issue TAG ...] [--date YYYY-MM-DD]
     python feedback.py review [--json]
     python feedback.py reconcile [--dry-run] [--json]
     python feedback.py promote <card-id> --to proven|stable [--force]
 
 What `log` does:
   - appends one row to the card's "## 使用记录" table
-    (| 日期 | 项目 | 用途 | 取了什么（骨/皮/规则） | 结果 | 反馈 |),
-    upgrading a legacy 4-column table in place when needed;
+    (| 日期 | 项目 | 用途 | 取了什么（骨/皮/规则） | 结果 | 验证方式 | 证据 | 反馈 |),
+    upgrading a legacy table in place when needed;
+  - defaults --result to `unrated` (未评): a freshly generated page only records
+    "used", not "succeeded";
+  - only accepts `success` when the caller supplies --verified-by user|test and
+    a non-empty --evidence (the model's own "looks good" is not verification);
   - sets frontmatter `use_count` and the index.md "使用次数" cell to the number
     of rows in that table (so the table is the single source of truth);
+  - writes the card and index atomically (rollback on failure, so they never
+    drift apart);
   - stores issue tags as a trailing `〔问题：tag1；tag2〕` inside the feedback
     cell so `review` can cluster repeated problems without a new column.
 
 What `review` does:
-  - aggregates rows per card: success / partial / fail / trial counts, distinct
-    real projects, last used date, issue clusters across cards;
-  - suggests `proven` only when a stable card has >= 2 distinct real projects
-    with successes and no failures, suggests a 慎用/复核 when failures repeat,
-    and keeps single failures visible as "single negative" (never auto-global);
-  - flags use_count mismatches, low-evidence cards and repeated issue tags
-    (candidates for index.md 已知坑 / anti-patterns.md, human decides).
+  - aggregates rows per card: verified success / unverified success / partial /
+    fail / unrated / trial counts, distinct real projects, last used date,
+    issue clusters across cards;
+  - counts only verified successes (`--verified-by` + `--evidence`) toward
+    `proven`; suggests `proven` only when a stable card has >= 2 distinct real
+    projects with verified successes and no failures;
+  - suggests a 慎用/复核 when failures repeat, and keeps single failures visible
+    as "single negative" (never auto-global);
+  - flags unverified success rows, use_count mismatches, low-evidence cards and
+    repeated issue tags (candidates for index.md 已知坑 / anti-patterns.md,
+    human decides).
 
 What `reconcile` does:
   - rewrites frontmatter `use_count` and the index cell to the table row count
-    (use --dry-run to preview).
+    (use --dry-run to preview); card and index writes are atomic.
 
 What `promote` does:
   - changes confidence in the card and index (stable -> proven, draft -> stable),
@@ -47,6 +58,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from query import (
+    atomic_write_many,
     cell,
     col_index,
     err,
@@ -57,13 +69,19 @@ from query import (
     split_sections,
 )
 
-USAGE_HEADER = ["日期", "项目", "用途", "取了什么（骨/皮/规则）", "结果", "反馈"]
-RESULT_VALUES = {"成功", "部分", "失败", "小样"}
+USAGE_HEADER = ["日期", "项目", "用途", "取了什么（骨/皮/规则）", "结果", "验证方式", "证据", "反馈"]
+RESULT_VALUES = {"成功", "部分", "失败", "小样", "未评"}
 RESULT_ALIASES = {
     "成功": "成功", "success": "成功", "ok": "成功", "通过": "成功",
     "部分": "部分", "部分成功": "部分", "partial": "部分", "mixed": "部分",
     "失败": "失败", "fail": "失败", "failed": "失败",
     "小样": "小样", "迁移小样": "小样", "trial": "小样",
+    "未评": "未评", "unrated": "未评", "待验证": "未评",
+}
+VERIFIED_VALUES = {"user", "test"}
+VERIFIED_ALIASES = {
+    "user": "user", "用户": "user", "用户确认": "user",
+    "test": "test", "测试": "test", "验收": "test",
 }
 ISSUE_RE = re.compile(r"〔问题[：:]\s*([^〕]+?)\s*〕")
 TRIAL_PROJECT_PREFIXES = ("迁移小样", "小样")
@@ -82,6 +100,20 @@ def cell_text(value):
 def normalize_result(raw):
     key = (raw or "").strip().lower()
     return RESULT_ALIASES.get(key, RESULT_ALIASES.get(raw.strip(), ""))
+
+
+def normalize_verified(raw):
+    key = (raw or "").strip().lower()
+    return VERIFIED_ALIASES.get(key, VERIFIED_ALIASES.get((raw or "").strip(), ""))
+
+
+def is_verified(row):
+    """A row only counts as a real success with user/test verification + evidence."""
+    return (
+        row.get("result") == "成功"
+        and (row.get("verified_by") or "").strip().lower() in VERIFIED_VALUES
+        and bool((row.get("evidence") or "").strip())
+    )
 
 
 def valid_date(raw):
@@ -136,6 +168,8 @@ def parse_usage_rows(card_text):
     i_purpose = col_index(header, "用途")
     i_taken = col_index(header, "取了什么", "取")
     i_result = col_index(header, "结果")
+    i_verified = col_index(header, "验证方式", "验证")
+    i_evidence = col_index(header, "证据")
     i_feedback = col_index(header, "反馈")
     rows = []
     for raw in raw_rows:
@@ -149,12 +183,16 @@ def parse_usage_rows(card_text):
         else:
             project = "迁移小样" if result == "小样" else "未注明"
         issues = [t.strip() for t in ISSUE_RE.findall(feedback) for t in t.split("；") if t.strip()]
+        verified_by = cell(raw, i_verified).strip("` ") if i_verified is not None else ""
+        evidence_text = cell(raw, i_evidence) if i_evidence is not None else ""
         rows.append({
             "date": cell(raw, i_date),
             "project": project,
             "purpose": purpose,
             "taken": cell(raw, i_taken),
-            "result": result or ("成功" if i_result is not None else ""),
+            "result": result or "",
+            "verified_by": verified_by,
+            "evidence": evidence_text,
             "feedback": feedback,
             "issues": issues,
         })
@@ -183,6 +221,8 @@ def render_usage_table(rows):
             cell_text(row.get("purpose")),
             cell_text(row.get("taken")),
             cell_text(row.get("result")),
+            cell_text(row.get("verified_by") or "-"),
+            cell_text(row.get("evidence") or "-"),
             cell_text(row.get("feedback")),
         ]) + " |")
     return lines
@@ -372,11 +412,18 @@ def card_stats(card):
     real = [r for r in rows if not is_trial(r)]
     trials = [r for r in rows if is_trial(r)]
     results = Counter(r["result"] for r in real)
-    projects = sorted({(r["project"] or "").strip() for r in real
+    verified_success_rows = [r for r in real if is_verified(r)]
+    unverified_success = [r for r in real if r["result"] == "成功" and not is_verified(r)]
+
+    def named_projects(source):
+        return sorted({(r["project"] or "").strip() for r in source
                        if (r["project"] or "").strip() and (r["project"] or "").strip() not in UNNAMED_PROJECTS},
                       key=str.casefold)
+
+    projects = named_projects(real)
+    verified_projects = named_projects(verified_success_rows)
     dated = [r["date"] for r in rows if valid_date(r["date"])]
-    success = results.get("成功", 0)
+    success = len(verified_success_rows)
     partial = results.get("部分", 0)
     fail = results.get("失败", 0)
     meta = card["meta"]
@@ -390,11 +437,16 @@ def card_stats(card):
         "trials": len(trials),
         "real_rows": len(real),
         "success": success,
+        "verified_success": success,
+        "unverified_success": len(unverified_success),
         "partial": partial,
         "fail": fail,
+        "unrated": results.get("未评", 0),
         "unknown_results": sorted(r["result"] for r in real if r["result"] not in RESULT_VALUES),
         "projects": projects,
         "real_projects": len(projects),
+        "verified_projects": verified_projects,
+        "verified_project_count": len(verified_projects),
         "last_used": max(dated) if dated else "",
         "issues": Counter(t for r in rows for t in r["issues"]),
     }
@@ -405,7 +457,7 @@ def review_data(root, today=None):
     index_path = root / "references" / "index.md"
     index_rows = load_index_rows(index_path.read_text(encoding="utf-8")) if index_path.exists() else {}
     stats = [card_stats(c) for c in cards]
-    promote, progress, review, single_negative, mismatch, low_evidence = [], [], [], [], [], []
+    promote, progress, review, single_negative, mismatch, low_evidence, unverified = [], [], [], [], [], [], []
     issue_usage = defaultdict(lambda: {"rows": 0, "card_set": set(), "cards": []})
 
     for card, st in zip(cards, stats):
@@ -423,20 +475,28 @@ def review_data(root, today=None):
         if problems:
             mismatch.append({"id": cid, "problems": problems})
 
+        if st["unverified_success"]:
+            unverified.append({
+                "id": cid,
+                "reason": "有 {} 条「成功」记录缺少验证方式/证据，不计入 proven；补 `--verified-by user|test --evidence \"...\"`，或核对后改为 unrated".format(
+                    st["unverified_success"]),
+            })
+
         if st["confidence"] == "stable" and not st["archived"]:
-            eligible = st["real_projects"] >= 2 and st["success"] >= 2 and st["fail"] == 0
+            verified_projects = st["verified_project_count"]
+            eligible = verified_projects >= 2 and st["success"] >= 2 and st["fail"] == 0
             if eligible:
                 promote.append({
                     "id": cid,
-                    "reason": "{} 个不同真实项目成功使用（成功 {} / 部分 {} / 失败 {}），可升 proven".format(
-                        st["real_projects"], st["success"], st["partial"], st["fail"]),
+                    "reason": "{} 个不同真实项目的已验证成功（成功 {} / 部分 {} / 失败 {}），可升 proven".format(
+                        verified_projects, st["success"], st["partial"], st["fail"]),
                 })
             elif st["success"] >= 1 and st["fail"] == 0:
-                need = max(0, 2 - st["real_projects"])
+                need = max(0, 2 - verified_projects)
                 progress.append({
                     "id": cid,
-                    "reason": "已有 {} 个真实项目成功（成功 {} / 部分 {}）；升 proven 还需 {} 个不同项目的成功记录且无失败".format(
-                        st["real_projects"], st["success"], st["partial"], need or 1),
+                    "reason": "已有 {} 个真实项目的已验证成功（成功 {} / 部分 {}）；升 proven 还需 {} 个不同项目的已验证成功且无失败".format(
+                        verified_projects, st["success"], st["partial"], need or 1),
                 })
 
         if st["confidence"] in ("stable", "proven") and st["real_rows"] > 0:
@@ -484,10 +544,13 @@ def review_data(root, today=None):
         "cards": len(cards),
         "records": sum(s["rows"] for s in stats),
         "success": sum(s["success"] for s in stats),
+        "unverified_success": sum(s["unverified_success"] for s in stats),
         "partial": sum(s["partial"] for s in stats),
         "fail": sum(s["fail"] for s in stats),
+        "unrated": sum(s["unrated"] for s in stats),
         "trials": sum(s["trials"] for s in stats),
         "projects": sorted({p for s in stats for p in s["projects"]}, key=str.casefold),
+        "verified_projects": sorted({p for s in stats for p in s["verified_projects"]}, key=str.casefold),
     }
     return {
         "ok": True,
@@ -499,6 +562,7 @@ def review_data(root, today=None):
             "proven_progress": progress,
             "review": review,
             "single_negative": single_negative,
+            "unverified_success": unverified,
             "repeated_issues": repeated,
             "single_issues": singles,
             "mismatch": mismatch,
@@ -510,19 +574,20 @@ def review_data(root, today=None):
 def render_review(data):
     s = data["summary"]
     lines = [
-        "使用汇总（{}）：深卡 {} 张，使用记录 {} 条（成功 {} / 部分 {} / 失败 {} / 小样 {}），覆盖真实项目 {} 个".format(
-            data["date"], s["cards"], s["records"], s["success"], s["partial"], s["fail"],
-            s["trials"], len(s["projects"])),
+        "使用汇总（{}）：深卡 {} 张，使用记录 {} 条（已验证成功 {} / 未验证成功 {} / 部分 {} / 失败 {} / 未评 {} / 小样 {}），覆盖真实项目 {} 个（已验证成功项目 {} 个）".format(
+            data["date"], s["cards"], s["records"], s["success"], s["unverified_success"],
+            s["partial"], s["fail"], s["unrated"], s["trials"],
+            len(s["projects"]), len(s["verified_projects"])),
         "",
     ]
     for st in data["cards"]:
         if st["rows"] == 0 and st["archived"]:
             continue
         flag = "（已归档）" if st["archived"] else ""
-        lines.append("- {}{}：{} / {}，use_count={}，记录 {} 条（成功 {} / 部分 {} / 失败 {} / 小样 {}），真实项目 {} 个，最近 {}".format(
+        lines.append("- {}{}：{} / {}，use_count={}，记录 {} 条（成功 {} / 未验证成功 {} / 部分 {} / 失败 {} / 未评 {} / 小样 {}），已验证成功项目 {} 个，最近 {}".format(
             st["id"], flag, st["confidence"], st["evidence"], st["declared_use_count"],
-            st["rows"], st["success"], st["partial"], st["fail"], st["trials"],
-            st["real_projects"], st["last_used"] or "—"))
+            st["rows"], st["success"], st["unverified_success"], st["partial"], st["fail"], st["unrated"], st["trials"],
+            st["verified_project_count"], st["last_used"] or "—"))
     sug = data["suggestions"]
     lines.append("")
     lines.append("建议与动作")
@@ -536,6 +601,8 @@ def render_review(data):
         action_lines.append("- [慎用/复核] {}：{}".format(item["id"], item["reason"]))
     for item in sug["single_negative"]:
         action_lines.append("- [单次负反馈] {}：{}".format(item["id"], item["reason"]))
+    for item in sug.get("unverified_success", []):
+        action_lines.append("- [未验证成功] {}：{}".format(item["id"], item["reason"]))
     for item in sug["repeated_issues"]:
         action_lines.append("- [重复问题] `{}` 出现 {} 次（卡：{}）→ 考虑写入 index.md「已知坑」或 anti-patterns.md（人工确认）".format(
             item["tag"], item["rows"], "、".join(item["cards"])))
@@ -567,7 +634,23 @@ def cmd_log(root, args):
         raise ValueError("--date 不是 YYYY-MM-DD：{}".format(args.date))
     result = normalize_result(args.result)
     if not result:
-        raise ValueError("--result 只能是 success / partial / fail / trial（或 成功 / 部分 / 失败 / 小样）")
+        raise ValueError("--result 只能是 unrated / success / partial / fail / trial（或 未评 / 成功 / 部分 / 失败 / 小样）")
+    raw_verified = (getattr(args, "verified_by", None) or "").strip()
+    verified_by = ""
+    if raw_verified:
+        verified_by = normalize_verified(raw_verified)
+        if not verified_by:
+            raise ValueError("--verified-by 只能是 user 或 test（用户确认 / 验收测试）")
+    evidence_text = cell_text(getattr(args, "evidence", None) or "")
+    if result == "成功":
+        if verified_by not in VERIFIED_VALUES or not evidence_text:
+            raise ValueError(
+                "result=success 需要同时提供 --verified-by user|test 与 --evidence \"...\"；"
+                "刚生成或只有模型自评时请用 --result unrated（未评）"
+            )
+    elif result in ("未评", "小样"):
+        if verified_by or evidence_text:
+            raise ValueError("--result {} 不应带 --verified-by / --evidence；验证信息只在确认成功时记录".format(result))
     for field, value in (("--project", args.project), ("--purpose", args.purpose),
                          ("--taken", args.taken), ("--feedback", args.feedback)):
         if not str(value).strip():
@@ -586,6 +669,8 @@ def cmd_log(root, args):
         "purpose": cell_text(args.purpose),
         "taken": cell_text(args.taken),
         "result": result,
+        "verified_by": verified_by,
+        "evidence": evidence_text,
         "feedback": feedback,
         "issues": issues,
     })
@@ -600,11 +685,15 @@ def cmd_log(root, args):
     new_card = frontmatter_replace(card_text, "use_count", len(rows))
     new_card = set_usage_rows(new_card, rows)
     new_index = update_index(index_text, cid, use_count=len(rows))
-    path.write_text(new_card, encoding="utf-8", newline="\n")
-    index_path.write_text(new_index, encoding="utf-8", newline="\n")
+    # Atomic pair write: if the index write fails the card is rolled back too.
+    atomic_write_many([(path, new_card), (index_path, new_index)], force=True)
 
     out("已记录使用：{}（{}，{}）".format(cid, args.date, result))
     out("  项目：{} · 用途：{}".format(cell_text(args.project), cell_text(args.purpose)))
+    if result == "成功":
+        out("  验证：{} · 证据：{}".format(verified_by, evidence_text))
+    elif result == "未评":
+        out("  说明：未评只表示「生成过/用过」，不计入 proven；用户确认或测试通过后再记成功。")
     out("  使用次数：{}（卡片与 index 已同步；以使用记录表行数为准）".format(len(rows)))
     if issues:
         out("  问题标签：{}（review 会按标签汇总，重复出现才建议升级）".format("、".join(issues)))
@@ -623,6 +712,7 @@ def cmd_reconcile(root, args):
     index_path = root / "references" / "index.md"
     index_text = index_path.read_text(encoding="utf-8")
     changes = []
+    pending_writes = {}
     for path in sorted((root / "references" / "patterns").glob("*.md")):
         card = read_card(root, path, archived=False)
         cid = card["id"]
@@ -633,7 +723,7 @@ def cmd_reconcile(root, args):
                             "from": card["declared_use_count"], "to": rows})
             if not args.dry_run:
                 card_text = frontmatter_replace(card_text, "use_count", rows)
-                path.write_text(card_text, encoding="utf-8", newline="\n")
+                pending_writes[path] = card_text
         idx = load_index_rows(index_text).get(cid)
         if idx is not None:
             try:
@@ -645,8 +735,9 @@ def cmd_reconcile(root, args):
                                 "from": idx.get("use_count"), "to": rows})
                 if not args.dry_run:
                     index_text = update_index(index_text, cid, use_count=rows)
-    if not args.dry_run and changes:
-        index_path.write_text(index_text, encoding="utf-8", newline="\n")
+                    pending_writes[index_path] = index_text
+    if not args.dry_run and pending_writes:
+        atomic_write_many([(path, text) for path, text in pending_writes.items()], force=True)
 
     if args.json:
         out(json.dumps({"ok": True, "dry_run": args.dry_run, "changes": changes}, ensure_ascii=False, indent=2))
@@ -661,7 +752,7 @@ def cmd_reconcile(root, args):
 
 
 def proven_eligible(st):
-    return st["real_projects"] >= 2 and st["success"] >= 2 and st["fail"] == 0
+    return st["verified_project_count"] >= 2 and st["success"] >= 2 and st["fail"] == 0
 
 
 def cmd_promote(root, args):
@@ -685,8 +776,8 @@ def cmd_promote(root, args):
     if target == "proven":
         st = card_stats(read_card(root, path, archived=False))
         if not proven_eligible(st):
-            reasons.append("需要 ≥2 个不同真实项目成功、无误，目前 {} 个项目 / 成功 {} / 失败 {}".format(
-                st["real_projects"], st["success"], st["fail"]))
+            reasons.append("需要 ≥2 个不同真实项目的已验证成功（--verified-by user|test + --evidence）且无失败，目前 {} 个项目 / 已验证成功 {} / 未验证成功 {} / 失败 {}".format(
+                st["verified_project_count"], st["success"], st["unverified_success"], st["fail"]))
         try:
             if int(meta.get("use_count", 0)) < 2:
                 reasons.append("use_count={}（需 ≥2）".format(meta.get("use_count")))
@@ -704,8 +795,7 @@ def cmd_promote(root, args):
     index_text = index_path.read_text(encoding="utf-8")
     new_card = frontmatter_replace(card_text, "confidence", target)
     new_index = update_index(index_text, cid, confidence=target)
-    path.write_text(new_card, encoding="utf-8", newline="\n")
-    index_path.write_text(new_index, encoding="utf-8", newline="\n")
+    atomic_write_many([(path, new_card), (index_path, new_index)], force=True)
     out("已升级 {}：{} → {}{}".format(cid, current, target, "（--force 破例）" if reasons else ""))
     if target == "proven":
         out("提示：卡片 frontmatter、index 置信度与统计行已更新；重跑 python scripts/gallery.py 刷新画廊。")
@@ -722,7 +812,11 @@ def main():
     p_log.add_argument("--project", required=True, help="Project name (use '迁移小样：xxx' or --result trial for migration trials)")
     p_log.add_argument("--purpose", required=True, help="What the card was used for (page / module / scene)")
     p_log.add_argument("--taken", required=True, help="What was taken from the card (bone / skin / rules)")
-    p_log.add_argument("--result", required=True, help="success | partial | fail | trial (or 成功 / 部分 / 失败 / 小样)")
+    p_log.add_argument("--result", default="unrated",
+                       help="unrated | success | partial | fail | trial (or 未评 / 成功 / 部分 / 失败 / 小样); default: unrated")
+    p_log.add_argument("--verified-by", choices=["user", "test"],
+                       help="Required for --result success: user confirmation or passing test")
+    p_log.add_argument("--evidence", help="Required for --result success: user confirmation note or test/acceptance link or record")
     p_log.add_argument("--feedback", required=True, help="What happened; keep it concrete")
     p_log.add_argument("--issue", action="append", help="Reusable problem tag; repeatable (stored as 〔问题：...〕 in the feedback cell)")
     p_log.add_argument("--date", default=datetime.date.today().isoformat(), help="YYYY-MM-DD (default: today)")

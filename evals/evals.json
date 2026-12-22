@@ -10,9 +10,16 @@
     },
     {
       "id": 2,
-      "name": "query-and-apply",
+      "name": "query-and-apply-named-card",
+      "prompt": "用 linear-landing 这张卡的方法，给我的开发者工具产品做个落地页",
+      "expected_output": "先读 index 已知坑与 taste.md，运行 query.py --id linear-landing --json 精确选中 linear-landing（不走关键词评分，不误选 ponytail-dev）；做开工三问 → 设计计划含主角声明 → 反模板自检 → 生成单文件 HTML；回填使用记录时只记 --result unrated（未验证不记 success），同步卡片与 index 的 use_count，最后 validate.py 通过。",
+      "files": []
+    },
+    {
+      "id": 13,
+      "name": "keyword-search-is-not-named-card",
       "prompt": "按深色、克制、技术感的感觉，给我的开发者工具产品做个落地页",
-      "expected_output": "先读 index 已知坑与 taste.md，运行 query.py 命中 linear-landing；做开工三问 → 设计计划含主角声明 → 反模板自检 → 生成单文件 HTML；回填使用记录并同步卡片与 index 的 use_count，最后 validate.py 通过。",
+      "expected_output": "把「深色、克制、技术感」当感觉词跑 query.py 关键词检索，命中多张同风格卡（如 linear-landing 与 ponytail-dev）时说明各自命中理由并按内容挑最贴的 1–2 张，不声称用户点名了 Linear；只有用户点名卡片时才用 --id 精确选卡。",
       "files": []
     },
     {
@@ -40,14 +47,14 @@
       "id": 6,
       "name": "export-tokens-from-card",
       "prompt": "把 linear 那张卡里实测的颜色导成一份 CSS 变量文件放到 D:/tmp/linear-tokens.css",
-      "expected_output": "运行 python scripts/query.py \"深色 科技\" --tokens css --out D:/tmp/linear-tokens.css，只导出卡片「设计 tokens」里实测的色值，不编造字族/圆角；如实说明字体与动效未核对（evidence: partial）。",
+      "expected_output": "运行 python scripts/query.py --id linear-landing --tokens css --out D:/tmp/linear-tokens.css（精确按 ID 选卡，不靠「深色 科技」间接猜）；只导出卡片「设计 tokens」里实测的色值，不编造字族/圆角；如实说明字体与动效未核对（evidence: partial）。若目标文件已存在且未加 --force，脚本会拒绝并保持原文件不变，应把提示转告用户并询问是否覆盖。",
       "files": []
     },
     {
       "id": 7,
       "name": "apply-with-dials-and-persist",
       "prompt": "我新开了一个后台项目 D:/work/ops-console，想要深色、信息密集、别太花哨的设计规范，先帮我把基调定下来",
-      "expected_output": "读 taste.md 与 anti-patterns.md，用 query.py 带高 density、低 variance/motion 检索，并用 --persist D:/work/ops-console -p \"Ops Console\" 生成 design-system/ops-console/MASTER.md 与 tokens；如实说明 linear-landing 偏大留白（旋钮已降权）与其「信息密集后台慎用」，不硬说完全匹配；已存在文件默认不覆盖。",
+      "expected_output": "读 taste.md 与 anti-patterns.md，用 query.py 带高 density、低 variance/motion 检索，并用 --persist D:/work/ops-console -p \"Ops Console\" 生成 design-system/ops-console/ 的设计系统脚手架（MASTER.md 与 tokens）；明确说明这是脚手架，还需补齐 COMPONENTS.md、UX-RULES.md、设计计划与页面覆盖，不是规范完成品；如实说明 linear-landing 偏大留白（旋钮已降权）与其「信息密集后台慎用」，不硬说完全匹配；已存在文件默认拒绝覆盖，不加 --force 时原文件保持不变。",
       "files": []
     },
     {

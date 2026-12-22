@@ -17,15 +17,17 @@ description: 个人网页设计方法库与设计工作流：把参考网页拆�
 
 ## 任务分级
 
-| 级别 | 场景 | 研究 | 选卡 |
-|---|---|---|---|
-| `quick` | 单组件、局部样式/文案/间距修复 | 不做 | 默认不查，可查 1 条 |
-| `standard` | 单页、新模块、既有页重构 | 按需 | 可选，0 命中要明说 |
-| `deep` | 整站、复杂工作台、设计系统、多页改版 | 做 | 必做 |
+不确定就按 `standard`。级别是**行为上限**，不是“能多做就多做”；不是每次都要把三个 Skill 全跑一遍。
 
-不确定就按 `standard`。不是每次都要把三个 Skill 全跑一遍。
+| 级别 | 应该做什么 | 不应该做什么 |
+|---|---|---|
+| `quick` | 单组件、局部样式/文案/间距修复：直接修改；必要时查 1 张卡或 1 条规则 | 不写 Brief 文件、不生成项目设计系统、不刷新画廊、不跑完整五阶段 |
+| `standard` | 单页、新模块、既有页重构：选 1–2 张卡，写 5 行内联 Brief（页面类型 / 用户与任务 / 采用的卡与规则 / 唯一主角 / 不采用的套路），定向查 UX 规则 | 不强制完整五阶段、不建项目 `design-system/`（除非是多页项目） |
+| `deep` | 整站、复杂工作台、设计系统、多页改版：完整 Brief、项目 DS、响应式与状态检查 | 不重复检索无关规则；只查与当前任务域相关的 UX 条目 |
 
 ## 五阶段流程
+
+五阶段是 `deep` 的完整路径；`standard` 取其中 B → D 并内联 Brief；`quick` 直接改，按需查 1 张卡/1 条规则即可。
 
 ### A 侦察
 
@@ -33,17 +35,20 @@ description: 个人网页设计方法库与设计工作流：把参考网页拆�
 
 ### B 选卡（skinbone）
 
-读 `references/taste.md`、`index.md` 已知坑、`references/anti-patterns.md` → 检索 → 通常只选 1–3 张（一张骨架卡 + 必要时模块卡 + 可选皮层方向）。
+读 `references/taste.md`、`index.md` 已知坑、`references/anti-patterns.md` → 检索 → 通常只选 1–2 张（一张骨架卡 + 必要时模块卡；`quick` 最多查 1 张，`deep` 可再加皮层方向）。
 
 ```bash
+python scripts/query.py --id linear-landing --json          # 点名卡片：精确匹配 ID，不走关键词评分
 python scripts/query.py "<关键词，如：后台 表格 深色>"
 python scripts/query.py --scene admin --slot table
 python scripts/query.py "落地页 深色" --scene landing
 python scripts/query.py "<关键词>" --variance 8 --motion 3 --density 6
 ```
 
+- 用户点名卡片/参考时用 `--id <id>`，先 `--list` 确认 ID：精确匹配 frontmatter `id`，与关键词同时出现时 `--id` 优先（关键词被忽略并提示）；找不到时返回非零并列出相近 ID。归档卡会明确提示，且默认不参与 tokens 导出 / persist（确需导出加 `--include-archived`）。
+- 只描述感觉（「深色、克制、技术感」）时按关键词结果挑最贴的 1–2 张并说明命中理由，不要把感觉词硬当成某张点名卡。
 - 优先 `stable`/`proven`；`evidence: partial/minimal` 只借规则，不照搬精确值（色值/字族/动效参数）。
-- 点名参考直接定位（`--list` 查 ID）；只描述感觉按结果挑最贴的。0 命中加 `--include-drafts` 看轻卡（仅灵感），仍没有就如实说没有，转外部研究或通用判断，不硬凑。
+- 0 命中加 `--include-drafts` 看轻卡（仅灵感），仍没有就如实说没有，转外部研究或通用判断，不硬凑。
 - 输出「取哪张的什么、为什么、哪些不采用」。收录重点是 app-ui / admin / dashboard / docs / commerce 与 table / nav / toolbar / upload / empty-state 模块（见 index.md「研究重点」）。
 
 ### C UX 规则定向检索（ui-ux-pro-max）
@@ -58,27 +63,29 @@ python "<ui-ux-pro-max>/scripts/search.py" "<词>" --stack react            # Re
 ### D 方案与实现（frontend-design）
 
 1. 先写 **Design Brief**（`templates/design-brief.md`）：页面类型、用户/任务、技术约束、现有 DS、采用的卡片与 UX 规则、视觉概念、唯一主角、布局与信息顺序、关键状态、明确不采用的套路。
-2. 先读已有代码 / 组件 / tokens，优先增量修改；先立 tokens 再写页面。多页面项目用 `--persist` 固化设计系统（见下）。
+2. 先读已有代码 / 组件 / tokens，优先增量修改；先立 tokens 再写页面。多页面项目用 `--persist` 生成设计系统脚手架，再补齐空白项（见下）。
 3. 默认单文件 HTML；用户项目是 Vue/React 等则遵循项目技术栈，不擅自切单文件。
 4. 不把所有内容做成等样式卡片；每页一个视觉主角；动效有目的且支持 `prefers-reduced-motion`；关键操作不靠 hover 出现；默认态之外考虑 loading / empty / error / disabled / success。
 5. 皮层方向查 `references/style-library.md` 挑 1–2 个（不混搭超过两种）；皮骨组合、反模板自检、文案规则见 `references/application-guide.md`，避雷以 `references/anti-patterns.md` 为准。
 
 ### E 回填
 
-- 每次套用后记录：`python scripts/feedback.py log <card-id> --project "项目名" --purpose "用途" --taken "取了什么" --result success|partial|fail|trial --feedback "具体现象" [--issue "问题标签"]`（自动追加卡片「使用记录」表、同步 `use_count` 与 index 使用次数；迁移小样用 `--result trial`）。
-- 汇总与升级：`python scripts/feedback.py review` 看成功/失败、proven 候选（≥2 个不同真实项目成功且无失败，确认后 `promote <id> --to proven`）、慎用/复核、单次负反馈、重复问题标签（≥2 次才考虑进「已知坑」/`anti-patterns.md`）；`reconcile` 修正 use_count。
+- 不要每次生成后立刻自我记成功，等用户说“这版可以”或验收测试通过后再回填。
+- 页面刚生成 / 只记录用过：`--result unrated`（默认值，仅计 `use_count`，不计入成功或 `proven`）；迁移小样用 `--result trial --project "迁移小样：xxx"`。
+- 只有用户明确认可或测试通过才能记成功：`python scripts/feedback.py log <card-id> --project "项目名" --purpose "用途" --taken "取了什么" --result success --verified-by user --evidence "用户确认已采用" --feedback "具体现象" [--issue "问题标签"]`；验收测试用 `--verified-by test --evidence "测试链接/验收记录"`。模型自己的“感觉不错”不能当验证。
+- 汇总与升级：`python scripts/feedback.py review` 看已验证成功 / 未验证成功 / 失败 / 未评、proven 候选（**只统计经 user/test 验证的真实项目成功**：≥2 个不同真实项目成功且无失败，确认后 `promote <id> --to proven`）、慎用/复核、单次负反馈、重复问题标签（≥2 次才考虑进「已知坑」/`anti-patterns.md`）；`reconcile` 修正 use_count。
 - 项目专属的颜色 / 组件 / 行为约定 → 项目 `MASTER.md` / tokens；用户明确、稳定的长期偏好 → `references/taste.md`（单次反馈只写项目记录或卡片慎用，不改全局）。
 - 一次成功不等于 `proven`；改库后跑 `validate.py` 与 `gallery.py`。
 
 ## 项目设计系统（多页面项目）
 
 ```bash
-python scripts/query.py "<关键词>" --persist <项目根> -p "项目名" --page home
-python scripts/query.py "<关键词>" --tokens css --out tokens.css
+python scripts/query.py --id linear-landing --persist <项目根> -p "项目名" --page home
+python scripts/query.py --id linear-landing --tokens css --out tokens.css
 python scripts/validate_project.py <项目根>
 ```
 
-生成 `design-system/<slug>/`：`MASTER.md`、`tokens.css`（必要时含 `tokens.json`）与 `pages/<page>.md`；`COMPONENTS.md`、`UX-RULES.md` 按 `templates/project-master.md` 补齐。新页面先读 MASTER 与 `pages/<page>.md`（有覆盖按覆盖）。已有文件默认跳过，不加 `--force`。模板见 `templates/project-master.md`、`templates/page-spec.md`。`evidence: partial/minimal` 的卡缺的 token 按同气质重选，不假装有；`validate_project.py` 会检查 token 引用、页面继承与卡片是否存在。
+`--persist` 生成的是**设计系统脚手架**：`design-system/<slug>/` 下的 `MASTER.md`、`tokens.css`（必要时含 `tokens.json`）与 `pages/<page>.md`，还不是完整规范。`COMPONENTS.md`、`UX-RULES.md`、MASTER 的「设计计划」与页面覆盖都需人工补齐（脚本会明确提示还缺什么），不要对外说“设计规范已完成”。新页面先读 MASTER 与 `pages/<page>.md`（有覆盖按覆盖）。`--out` 和 `--persist` 共用安全写入：已有文件默认拒绝并保持原样，确认覆盖才加 `--force`。模板见 `templates/project-master.md`、`templates/page-spec.md`。`evidence: partial/minimal` 的卡缺的 token 按同气质重选，不假装有；`validate_project.py` 会检查 token 引用、页面继承与卡片是否存在。
 
 ## 学习与入库
 
@@ -100,7 +107,7 @@ python scripts/validate_project.py <项目根>
 ## 检索与维护
 
 - 全库：`python scripts/query.py --list`（加 `--include-drafts` 带轻卡），`python scripts/gallery.py` 刷新画廊。
-- 按感觉：`python scripts/query.py "<关键词>"`，讲清命中卡的适合/慎用；按用途：`--scene` / `--slot` / `--type section` / `--device` / `--audience`；筛不到明说没有。脚本不可用退回读 index.md。
+- 按 ID：`python scripts/query.py --id <id>`（精确匹配，找不到返回非零并给相近 ID）；按感觉：`python scripts/query.py "<关键词>"`，讲清命中卡的适合/慎用；按用途：`--scene` / `--slot` / `--type section` / `--device` / `--audience`；筛不到明说没有。脚本不可用退回读 index.md。
 - 维护：先 `python scripts/validate.py` 按 ERROR/WARN 处理（一致性、词表、V2 字段、迁移记录、引用完整性、vendor 快照、草稿/队列/复核日期）；去重合并；过时卡重抓升级日期；失效卡移到 `patterns/archived/` 不删；反复问题提炼进「已知坑」/`anti-patterns.md`；改库后重跑 `gallery.py`。
 - 文件引用体检：`python scripts/audit_refs.py`（含 `--vendor-drift` 对比已安装 Skill）。
 
@@ -117,5 +124,5 @@ python scripts/validate_project.py <项目根>
 - `references/drafts.md` / `references/inbox.md` — 轻卡 / 队列。
 - `references/patterns/` — 深卡；归档在 `patterns/archived/`。
 - `templates/` — `design-brief.md`、`project-master.md`、`page-spec.md`。
-- `scripts/` — `fetch_page.py`（采集，含 SSRF 防护）、`query.py`（检索/旋钮/tokens/persist）、`validate.py`（库体检）、`validate_project.py`（项目 DS 体检）、`audit_refs.py`（引用与 vendor 漂移）、`feedback.py`（使用记录/汇总/对账/升级）、`gallery.py`（画廊）。
+- `scripts/` — `fetch_page.py`（采集，含 SSRF 防护）、`query.py`（精确 `--id`/检索/旋钮/安全写入/tokens/persist 脚手架）、`validate.py`（库体检）、`validate_project.py`（项目 DS 体检）、`audit_refs.py`（引用与 vendor 漂移）、`feedback.py`（unrated 使用记录 / 验证成功 / 汇总 / 对账 / 升级）、`gallery.py`（画廊）、`sync_readme.py`（同步 README 统计块）。
 - `vendor/` — 离线快照（`versions.md` 记来源/版本/哈希）；`gallery.html` — 生成的画廊。

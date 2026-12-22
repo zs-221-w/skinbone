@@ -12,6 +12,9 @@ Usage:
     python query.py --list
     python query.py "深色" --json
     python query.py "深色 克制 技术感" --variance 8 --motion 6 --density 4
+    python query.py --id linear-landing --json
+    python query.py --id linear-landing --tokens css --out tokens.css
+    python query.py --id linear-landing --persist ./my-project -p "My Project"
     python query.py "深色 科技" --tokens css --out tokens.css
     python query.py "深色 科技" --tokens dtcg
     python query.py "深色 科技" --persist ./my-site -p "My Site" --page home
@@ -23,15 +26,20 @@ Reads (all relative to the skill root = parent of this script's folder):
 
 Scoring is intentionally simple and transparent: every hit records why it
 matched. When nothing matches the script says so instead of inventing an
-answer. Only the Python standard library is used.
+answer. `--id` bypasses scoring and selects a card by exact frontmatter id;
+tokens export, persist, JSON and plain search all share that same selection.
+Only the Python standard library is used.
 """
 
 import argparse
 import datetime
+import difflib
 import hashlib
 import json
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 # Natural-language (mostly Chinese) words -> controlled tags from index.md.
@@ -212,16 +220,91 @@ def slugify(name, fallback="project"):
     return "{}-{}".format(fallback, hashlib.md5(name.encode("utf-8")).hexdigest()[:6])
 
 
-def write_text(path, content, force):
-    if path.exists() and not force:
-        return "skipped"
+class SafeWriteError(ValueError):
+    """Raised when a safe write refuses to overwrite an existing file."""
+
+
+def _stage_temp(path, content):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content, encoding="utf-8")
-    return "written"
+    fd, tmp_name = tempfile.mkstemp(prefix=".{}.".format(path.name), suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+    except BaseException:
+        try:
+            Path(tmp_name).unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    return Path(tmp_name)
+
+
+def atomic_write_many(items, force=False):
+    """Write several files atomically; on any failure keep every original intact.
+
+    Each target is first written to a temp file next to it and then swapped in
+    with os.replace. Existing targets are refused unless force=True. If a later
+    replace fails, already-committed targets are rolled back to their original
+    bytes so card/index pairs never drift apart.
+    """
+    prepared = []
+    try:
+        for raw_path, content in items:
+            path = Path(raw_path)
+            if path.exists():
+                if path.is_dir():
+                    raise SafeWriteError("路径是目录，不能写入文件：{}".format(path))
+                if not force:
+                    raise SafeWriteError("文件已存在：{}；如确认覆盖，请加 --force".format(path))
+            prepared.append((path, _stage_temp(path, content)))
+        backups = {}
+        committed = []
+        try:
+            for path, tmp_path in prepared:
+                if path.exists():
+                    if not force:
+                        raise SafeWriteError("文件已存在：{}；如确认覆盖，请加 --force".format(path))
+                    backups[path] = path.read_bytes()
+                else:
+                    backups[path] = None
+                os.replace(str(tmp_path), str(path))
+                committed.append(path)
+        except BaseException:
+            for path in reversed(committed):
+                original = backups.get(path)
+                try:
+                    if original is None:
+                        path.unlink(missing_ok=True)
+                    else:
+                        path.write_bytes(original)
+                except OSError:
+                    pass
+            raise
+        finally:
+            for _, tmp_path in prepared:
+                try:
+                    tmp_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+    except BaseException:
+        for _, tmp_path in prepared:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
+
+
+def safe_write(path, content, force=False):
+    """Create/overwrite one file safely (temp file + atomic replace)."""
+    atomic_write_many([(path, content)], force=force)
+    return Path(path)
 
 
 def persist_design_system(args, results, dials):
-    """Write design-system/<slug>/MASTER.md (+tokens, optional page override)."""
+    """Write a design-system scaffold under design-system/<slug>/."""
     persist_dir = Path(args.persist).resolve()
     project = (args.project or persist_dir.name or "project").strip()
     base = persist_dir / "design-system" / slugify(project)
@@ -260,10 +343,20 @@ def persist_design_system(args, results, dials):
     else:
         page_note = "| _(待补充)_ | | |"
 
-    master = """# {project} · 设计系统（MASTER）
+    query_label = "id:{}".format(args.id) if getattr(args, "id", None) else (args.query or "").strip()
+    master = """# {project} · 设计系统（MASTER）· 脚手架
 
 > 由 skinbone 生成于 {today} · 检索词：「{query}」
-> 用法：具体页面把与 MASTER 不同的决定写进 `pages/<page>.md`；没写的继承本文件。已存在时默认跳过，需要覆盖加 `--force`。
+> **状态：脚手架，不是已完成的设计规范。** 还需人工补齐：`COMPONENTS.md`、`UX-RULES.md`、下面的「设计计划」、页面覆盖（如需要），并把示例 token 换成项目真实值。
+> 用法：具体页面把与 MASTER 不同的决定写进 `pages/<page>.md`；没写的继承本文件。已存在时默认拒绝覆盖，需要覆盖加 `--force`。
+
+## 0. 脚手架待填清单
+
+- [ ] 补齐 `COMPONENTS.md`（组件约定）与 `UX-RULES.md`（项目 UX 规则），结构见 `templates/project-master.md`
+- [ ] 填完「设计计划」的全部条目，不要留空模板行
+- [ ] 核对并替换 `tokens.css` / `tokens.json` 为项目真实值（`evidence: partial/minimal` 的卡不要照搬精确值）
+- [ ] 按需填写页面覆盖（`pages/<page>.md`），没有覆盖就写「无，全部继承 MASTER」
+- [ ] 跑 `python scripts/validate_project.py <项目根>`，直到未完成项清零
 
 ## 1. 选定的方法卡
 
@@ -272,7 +365,7 @@ def persist_design_system(args, results, dials):
 {card_table}
 
 - 取用前先读卡片正文（路径见上），按规则原文执行；「慎用场景」和 taste.md 雷区优先。
-- 回填：使用后同步卡片「使用记录」、frontmatter `use_count` 和 index 行，跑 `validate.py`。
+- 回填：使用后跑 `feedback.py log`（生成后先记 `--result unrated`，用户确认或测试通过再用 `--verified-by` + `--evidence` 记成功）。
 
 ## 2. 设计旋钮（叠在卡片规则之上）
 
@@ -303,19 +396,17 @@ def persist_design_system(args, results, dials):
 |---|---|---|
 {page_note}
 """.format(
-        project=project, today=today, query=(args.query or "").strip(),
+        project=project, today=today, query=query_label,
         card_table=card_table, dial_block=dial_block, token_note=token_note, page_note=page_note,
     )
 
-    status = write_text(base / "MASTER.md", master, args.force)
-    err("{} {}".format("已写入" if status == "written" else "已存在，跳过（加 --force 覆盖）", base / "MASTER.md"))
-    for path, content in token_files:
-        st = write_text(path, content, args.force)
-        err("{} {}".format("已写入" if st == "written" else "已存在，跳过（加 --force 覆盖）", path))
+    targets = [(base / "MASTER.md", master)]
+    targets.extend(token_files)
     if page_name and safe_page:
-        page_md = """# {project} · 页面覆盖：{page}
+        page_md = """# {project} · 页面覆盖：{page}（脚手架）
 
 > 继承 `../MASTER.md`。只写下与 MASTER 不同的决定；没写的全部按 MASTER 执行。
+> 状态：脚手架，页面特有内容还需填写。
 
 ## 本页目标
 
@@ -330,9 +421,26 @@ def persist_design_system(args, results, dials):
 
 -
 """.format(project=project, page=page_name)
-        page_path = base / "pages" / "{}.md".format(safe_page)
-        pst = write_text(page_path, page_md, args.force)
-        err("{} {}".format("已写入" if pst == "written" else "已存在，跳过（加 --force 覆盖）", page_path))
+        targets.append((base / "pages" / "{}.md".format(safe_page), page_md))
+
+    existing = [str(path) for path, _ in targets if path.exists()]
+    if existing and not args.force:
+        raise SafeWriteError("文件已存在：{}；如确认覆盖，请加 --force".format("、".join(existing)))
+    atomic_write_many(targets, force=args.force)
+
+    for path, _ in targets:
+        err("已写入 {}".format(path))
+    missing = [name for name in ("COMPONENTS.md", "UX-RULES.md") if not (base / name).exists()]
+    err("已创建设计系统脚手架（不是规范完成品）：{}".format(base))
+    todo = []
+    if missing:
+        todo.append("补齐 {}".format("、".join(missing)))
+    todo.append("填完 MASTER.md 的「设计计划」")
+    if page_name and safe_page:
+        todo.append("补齐 pages/{}.md".format(safe_page))
+    todo.append("跑 python scripts/validate_project.py {} 查看未完成项".format(persist_dir))
+    err("仍需人工完成：" + "；".join(todo))
+    return base
 
 
 def has_cjk(text):
@@ -524,7 +632,11 @@ def load_deep_cards(root):
     cards = []
     patterns_dir = ref / "patterns"
     if patterns_dir.exists():
-        for path in sorted(patterns_dir.glob("*.md")):
+        card_paths = [(path, False) for path in sorted(patterns_dir.glob("*.md"))]
+        archived_dir = patterns_dir / "archived"
+        if archived_dir.is_dir():
+            card_paths.extend((path, True) for path in sorted(archived_dir.glob("*.md")))
+        for path, is_archived in card_paths:
             raw = path.read_text(encoding="utf-8")
             meta = parse_frontmatter(raw)
             body = strip_frontmatter(raw)
@@ -585,8 +697,9 @@ def load_deep_cards(root):
                 "use_count": use_count,
                 "fit": row.get("fit", ""),
                 "avoid": row.get("avoid", ""),
-                "path": "references/patterns/{}".format(path.name),
+                "path": path.relative_to(root).as_posix(),
                 "is_draft": False,
+                "archived": bool(is_archived or row.get("archived") or (meta.get("status") == "archived")),
             })
     return cards, index_text
 
@@ -621,6 +734,7 @@ def load_drafts(root):
             "captured": cell(row, i_date),
             "path": "references/drafts.md",
             "is_draft": True,
+            "archived": False,
             "type": "draft",
             "scene": "",
             "slot": "",
@@ -774,7 +888,7 @@ def score_card(card, tokens, dials=None, usage_vocab=None):
             score += 2.0
             reasons.append("骨:" + token)
         if token in name_text:
-            score += 1.5
+            score += 3.0
             reasons.append("名:" + token)
         if token in summary:
             score += 1.5
@@ -819,7 +933,11 @@ def run_query(root, args):
     vocab_groups = load_vocab_groups(index_text)
     vocab = load_vocab(index_text)
     usage_vocab = vocab_groups.get("scene", set()) | vocab_groups.get("slot", set())
-    drafts = load_drafts(root) if args.include_drafts else []
+    all_drafts = load_drafts(root)
+    drafts = all_drafts if args.include_drafts else []
+    include_archived = bool(getattr(args, "include_archived", False))
+    active_cards = [c for c in cards if not c.get("archived")]
+    archived_cards = [c for c in cards if c.get("archived")]
 
     def public_card(card):
         """Card fields that are useful to callers without the heavy raw text."""
@@ -882,67 +1000,131 @@ def run_query(root, args):
     if required_tags:
         filter_bits.append("tag={}".format(",".join(sorted(required_tags))))
 
-    list_mode = args.list or (not (args.query and args.query.strip()) and bool(filter_bits))
-    if list_mode:
-        deep = [c for c in cards if keep(c)]
-        shown_drafts = [d for d in drafts if keep(d)] if args.include_drafts else []
+    def fail_id(wanted, close_ids, msg):
         if args.json:
-            matched = [public_card(c) for c in sorted(deep, key=lambda c: (c.get("scene") or "", c.get("slot") or "", c["id"]))]
-            matched.extend(public_card(d) for d in shown_drafts)
-            payload = {
-                "mode": "list",
-                "query": args.query or "",
-                "filters": {
-                    "type": args.type or "",
-                    "scene": sorted(required_scenes),
-                    "slot": sorted(required_slots),
-                    "device": sorted(required_devices),
-                    "audience": sorted(required_audience),
-                    "tag": sorted(required_tags),
-                },
-                "tokens": [],
-                "matched": matched,
-                "matched_count": len(matched),
-                "deep_count": len(deep),
-                "draft_count": len(shown_drafts),
-                "pool": {"deep_cards": len(cards), "included_drafts": len(drafts)},
-                "dials": {},
-            }
-            out(json.dumps(payload, ensure_ascii=False, indent=2))
-            return 0
-        lines = []
-        lines.append("深卡 {} 张{}：".format(len(deep), "（筛选：{}）".format("，".join(filter_bits)) if filter_bits else ""))
-        for card in sorted(deep, key=lambda c: (c.get("scene") or "", c.get("slot") or "", c["id"])):
-            lines.append("- {} [{} · 用途 {} · {} · 证据 {} · 用 {} 次] {} — {}".format(
-                card["id"], card["type"], usage_label(card) or "未标", card["confidence"], card["evidence"],
-                card["use_count"], card["summary"] or card["name"],
-                " ".join("`{}`".format(t) for t in card["tags"])))
-        if args.include_drafts:
-            lines.append("轻卡草稿 {} 张：".format(len(shown_drafts)))
-            for draft in shown_drafts:
-                lines.append("- {} [轻卡 · 未验证] {} — {} （{}）".format(
-                    draft["id"], draft["summary"], " ".join("`{}`".format(t) for t in draft["tags"]), draft["captured"]))
-        out("\n".join(lines))
-        return 0
+            out(json.dumps({
+                "ok": False,
+                "mode": "id",
+                "id": wanted,
+                "error": msg,
+                "close_ids": close_ids,
+            }, ensure_ascii=False, indent=2))
+        else:
+            err("错误：" + msg)
+        return 1
 
-    if not args.query or not args.query.strip():
-        out("错误：请给出查询关键词，例如：python query.py \"深色 克制 技术感\"；或按用途筛：--scene landing / --slot hero / --list")
-        return 2
-
-    tokens = analyze_query(args.query, vocab)
-    dials_meta = collect_dials(args)
-    dial_values = {name: info["value"] for name, info in dials_meta.items()}
-
-    pool = [c for c in cards if keep(c)] + [d for d in drafts if keep(d)]
+    selection_mode = "search"
+    tokens = []
+    dials_meta = {}
     results = []
-    for card in pool:
-        score, reasons = score_card(card, tokens, dial_values or None, usage_vocab)
-        if score > 0:
-            card = dict(card)
-            card["score"] = score
-            card["reasons"] = reasons
-            results.append(card)
-    results.sort(key=lambda c: (-c["score"], -int(c.get("use_count") or 0), c["id"]))
+
+    if getattr(args, "id", None):
+        # Exact selection by frontmatter id. This is the single selection entry
+        # shared by tokens / persist / JSON / plain output; keyword scoring is
+        # never applied and a keyword argument is ignored with a notice.
+        selection_mode = "id"
+        wanted = args.id.strip()
+        candidates = cards + all_drafts
+        found = next((c for c in candidates if c["id"] == wanted), None)
+        if found is None:
+            all_ids = [c["id"] for c in candidates]
+            close = difflib.get_close_matches(wanted, all_ids, n=5, cutoff=0.35)
+            lowered = wanted.lower()
+            for cid in all_ids:
+                if cid != wanted and (lowered in cid.lower() or cid.lower() in lowered) and cid not in close:
+                    close.append(cid)
+            close = close[:5]
+            msg = "找不到 ID 为 `{}` 的卡片。".format(wanted)
+            if close:
+                msg += " 相近 ID：" + "、".join(close)
+            else:
+                msg += " 库里没有相近 ID；用 --list 查看全部卡片。"
+            return fail_id(wanted, close, msg)
+        if args.query and args.query.strip():
+            err("提示：已指定 --id，忽略关键词「{}」（--id 精确匹配优先，不参与关键词评分）。".format(args.query.strip()))
+        if found["is_draft"]:
+            err("提示：`{}` 是轻卡草稿（仅灵感，未验证，没有设计 tokens）。".format(wanted))
+        if found.get("archived"):
+            err("提示：`{}` 已归档（{}），默认不参与 tokens 导出 / persist。".format(wanted, found["path"]))
+            if (args.tokens or args.persist) and not include_archived:
+                err("错误：归档卡片不默认导出；如确认要导出，请加 --include-archived。")
+                return 1
+        card = dict(found)
+        card["score"] = None
+        card["reasons"] = ["精确匹配 ID"]
+        results = [card]
+        dials_meta = collect_dials(args)
+    else:
+        list_mode = args.list or (not (args.query and args.query.strip()) and bool(filter_bits))
+        if list_mode:
+            selection_mode = "list"
+            listed_cards = cards if include_archived else active_cards
+            deep = [c for c in listed_cards if keep(c)]
+            shown_drafts = [d for d in drafts if keep(d)] if args.include_drafts else []
+            if args.json:
+                matched = [public_card(c) for c in sorted(deep, key=lambda c: (c.get("scene") or "", c.get("slot") or "", c["id"]))]
+                matched.extend(public_card(d) for d in shown_drafts)
+                payload = {
+                    "mode": "list",
+                    "query": args.query or "",
+                    "filters": {
+                        "type": args.type or "",
+                        "scene": sorted(required_scenes),
+                        "slot": sorted(required_slots),
+                        "device": sorted(required_devices),
+                        "audience": sorted(required_audience),
+                        "tag": sorted(required_tags),
+                    },
+                    "tokens": [],
+                    "matched": matched,
+                    "matched_count": len(matched),
+                    "deep_count": len(deep),
+                    "draft_count": len(shown_drafts),
+                    "pool": {
+                        "deep_cards": len(active_cards) if not include_archived else len(cards),
+                        "archived_cards": len(archived_cards),
+                        "included_drafts": len(drafts),
+                    },
+                    "dials": {},
+                }
+                out(json.dumps(payload, ensure_ascii=False, indent=2))
+                return 0
+            lines = []
+            lines.append("深卡 {} 张{}：".format(len(deep), "（筛选：{}）".format("，".join(filter_bits)) if filter_bits else ""))
+            for card in sorted(deep, key=lambda c: (c.get("scene") or "", c.get("slot") or "", c["id"])):
+                archived_note = " · 已归档" if card.get("archived") else ""
+                lines.append("- {} [{} · 用途 {} · {}{} · 证据 {} · 用 {} 次] {} — {}".format(
+                    card["id"], card["type"], usage_label(card) or "未标", card["confidence"], archived_note,
+                    card["evidence"], card["use_count"], card["summary"] or card["name"],
+                    " ".join("`{}`".format(t) for t in card["tags"])))
+            if archived_cards and not include_archived:
+                lines.append("（另有 {} 张已归档卡片，默认不参与检索/导出；加 --include-archived 查看）".format(len(archived_cards)))
+            if args.include_drafts:
+                lines.append("轻卡草稿 {} 张：".format(len(shown_drafts)))
+                for draft in shown_drafts:
+                    lines.append("- {} [轻卡 · 未验证] {} — {} （{}）".format(
+                        draft["id"], draft["summary"], " ".join("`{}`".format(t) for t in draft["tags"]), draft["captured"]))
+            out("\n".join(lines))
+            return 0
+
+        if not args.query or not args.query.strip():
+            out("错误：请给出查询关键词，例如：python query.py \"深色 克制 技术感\"；或按 ID 精确查：--id linear-landing；或按用途筛：--scene landing / --slot hero / --list")
+            return 2
+
+        tokens = analyze_query(args.query, vocab)
+        dials_meta = collect_dials(args)
+        dial_values = {name: info["value"] for name, info in dials_meta.items()}
+
+        pool_cards = cards if include_archived else active_cards
+        pool = [c for c in pool_cards if keep(c)] + [d for d in drafts if keep(d)]
+        for card in pool:
+            score, reasons = score_card(card, tokens, dial_values or None, usage_vocab)
+            if score > 0:
+                card = dict(card)
+                card["score"] = score
+                card["reasons"] = reasons
+                results.append(card)
+        results.sort(key=lambda c: (-c["score"], -int(c.get("use_count") or 0), c["id"]))
 
     if args.tokens:
         if not results:
@@ -954,7 +1136,11 @@ def run_query(root, args):
             return 1
         payload = build_tokens_payload(card, args.tokens)
         if args.out:
-            Path(args.out).write_text(payload, encoding="utf-8")
+            try:
+                safe_write(Path(args.out), payload, force=args.force)
+            except SafeWriteError as exc:
+                err("错误：{}".format(exc))
+                return 1
             err("已写入 {}（来自卡片 {}）".format(args.out, card["id"]))
         else:
             out(payload.rstrip("\n"))
@@ -962,21 +1148,51 @@ def run_query(root, args):
 
     if args.persist:
         if not results:
-            err("未命中任何卡片，未写入 design-system/（先调整关键词，或加 --include-drafts 看轻卡）。")
-        else:
+            err("未命中任何卡片，未写入 design-system/（先调整关键词，或加 --include-drafts 看轻卡，或用 --id 点名卡片）。")
+            return 1
+        try:
             persist_design_system(args, results, dials_meta)
+        except SafeWriteError as exc:
+            err("错误：{}".format(exc))
+            return 1
 
     if args.json:
         matched = [public_card(card) for card in results[: args.top]]
         payload = {
-            "query": args.query,
+            "mode": selection_mode,
+            "query": args.query or "",
             "tokens": tokens,
             "matched": matched,
             "matched_count": len(results),
-            "pool": {"deep_cards": len(cards), "included_drafts": len(drafts)},
+            "pool": {
+                "deep_cards": len(active_cards) if not include_archived else len(cards),
+                "archived_cards": len(archived_cards),
+                "included_drafts": len(drafts) if not getattr(args, "id", None) else len(all_drafts),
+            },
             "dials": dials_meta,
         }
+        if selection_mode == "id":
+            payload["id"] = args.id.strip()
+            if args.query and args.query.strip():
+                payload["ignored_query"] = args.query.strip()
         out(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+
+    if selection_mode == "id":
+        card = results[0]
+        lines = ["精确命中：{} （--id 精确匹配，不参与关键词评分）".format(card["id"])]
+        if args.query and args.query.strip():
+            lines.append("已忽略关键词：「{}」".format(args.query.strip()))
+        if card["is_draft"]:
+            lines.append("类型：轻卡草稿（仅灵感，未验证）")
+        else:
+            lines.append("类型：{} · 用途 {} · {} · 证据 {} · 用 {} 次".format(
+                card["type"], usage_label(card) or "未标", card["confidence"], card["evidence"], card["use_count"]))
+        if card.get("archived"):
+            lines.append("状态：已归档（默认不参与 tokens 导出 / persist；如确需导出加 --include-archived）")
+        lines.append("  {}".format(card["summary"]))
+        lines.append("  路径: {}".format(card["path"]))
+        out("\n".join(lines))
         return 0
 
     tag_summary = sorted({t for item in tokens for t in item["tags"]})
@@ -992,14 +1208,15 @@ def run_query(root, args):
     lines.append("")
     if not results:
         asked_usage = sorted(set(tag_summary) & usage_vocab)
+        active_count = len(cards) if include_archived else len(active_cards)
         if asked_usage:
             lines.append("未命中：库里没有 {} 用途的卡（深卡 {} 张{}）。".format(
-                " / ".join(asked_usage), len(cards), "，轻卡 {} 张".format(len(drafts)) if args.include_drafts else "，轻卡未参与检索"))
+                " / ".join(asked_usage), active_count, "，轻卡 {} 张".format(len(drafts)) if args.include_drafts else "，轻卡未参与检索"))
         else:
             lines.append("未命中：库里没有匹配的卡（深卡 {} 张{}）。".format(
-                len(cards), "，轻卡 {} 张".format(len(drafts)) if args.include_drafts else "，轻卡未参与检索"))
+                active_count, "，轻卡 {} 张".format(len(drafts)) if args.include_drafts else "，轻卡未参与检索"))
         lines.append("下一步：1) 加 --include-drafts 看轻卡草稿（只能当灵感，不能当已验证方法）；")
-        lines.append("        2) 换更短、更贴近词表的关键词重试一次；")
+        lines.append("        2) 换更短、更贴近词表的关键词重试一次，或用户点名时用 --id <id>；")
         lines.append("        3) 仍然没有就如实告诉用户「库里没有」，请用户投喂一个参考，或基于通用设计判断先做。不要硬套。")
         out("\n".join(lines))
         return 0
@@ -1011,6 +1228,8 @@ def run_query(root, args):
         else:
             meta = "{} · 用途 {} · {} · 证据 {} · 用 {} 次".format(
                 card["type"], usage_label(card) or "未标", card["confidence"], card["evidence"], card["use_count"])
+            if card.get("archived"):
+                meta += " · 已归档"
         lines.append("{}. {}  [{}]  分数 {:.1f}".format(rank, card["id"], meta, card["score"]))
         lines.append("   {}".format(card["summary"]))
         lines.append("   路径: {}".format(card["path"]))
@@ -1022,6 +1241,7 @@ def run_query(root, args):
 def main():
     parser = argparse.ArgumentParser(description="Query the web design pattern library.")
     parser.add_argument("query", nargs="?", help="Keywords describing the feeling, scenario or structure you want")
+    parser.add_argument("--id", help="Select one card by exact frontmatter id (skips keyword scoring; overrides keywords/filters)")
     parser.add_argument("--top", type=int, default=3, help="Number of results to show (default 3)")
     parser.add_argument("--type", choices=["page", "section", "draft"], help="Only cards of this type")
     parser.add_argument("--scene", action="append", help="Only cards for this page purpose (landing / admin / docs / pricing ...), comma separated, repeatable")
@@ -1030,17 +1250,18 @@ def main():
     parser.add_argument("--device", action="append", help="Only cards whose optional V2 device list includes this (desktop / tablet / mobile), comma separated, repeatable")
     parser.add_argument("--audience", action="append", help="Only cards whose optional V2 target_audience mentions this word, comma separated, repeatable")
     parser.add_argument("--include-drafts", action="store_true", help="Also search light draft cards in drafts.md")
+    parser.add_argument("--include-archived", action="store_true", help="Include archived cards in list/search and allow --id export of an archived card")
     parser.add_argument("--list", action="store_true", help="List all cards instead of querying")
     parser.add_argument("--json", action="store_true", help="Machine-readable output")
     parser.add_argument("--variance", type=dial_value, metavar="1-10", help="Design dial: 1 calm/centered .. 10 bold/asymmetric")
     parser.add_argument("--motion", type=dial_value, metavar="1-10", help="Design dial: 1 subtle feedback only .. 10 rich choreography")
     parser.add_argument("--density", type=dial_value, metavar="1-10", help="Design dial: 1 spacious .. 10 data-dense")
     parser.add_argument("--tokens", choices=["css", "dtcg"], help="Export the top card's design tokens instead of the result list")
-    parser.add_argument("--out", help="With --tokens: write the exported tokens to this file")
-    parser.add_argument("--persist", metavar="DIR", help="Write design-system/<slug>/MASTER.md (+ tokens) under DIR")
+    parser.add_argument("--out", help="With --tokens: write the exported tokens to this file (refuses to overwrite without --force)")
+    parser.add_argument("--persist", metavar="DIR", help="Write a design-system scaffold under DIR/design-system/<slug>/ (refuses to overwrite without --force)")
     parser.add_argument("-p", "--project", help="Project name for --persist (default: DIR name)")
-    parser.add_argument("--page", help="With --persist: also create pages/<page>.md override stub")
-    parser.add_argument("--force", action="store_true", help="With --persist/--out: overwrite existing files")
+    parser.add_argument("--page", help="With --persist: also create pages/<page>.md override scaffold")
+    parser.add_argument("--force", action="store_true", help="With --persist/--out: overwrite existing files (otherwise refuse)")
     parser.add_argument("--skill-root", help="Skill directory (default: parent of scripts/)")
     args = parser.parse_args()
     root = Path(args.skill_root).resolve() if args.skill_root else Path(__file__).resolve().parent.parent

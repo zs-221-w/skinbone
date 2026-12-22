@@ -85,12 +85,14 @@ REQUIRED_SECTIONS = [
     "适用场景", "慎用场景", "证据", "迁移小样", "使用记录",
 ]
 USAGE_COLUMNS = ("日期", "项目", "用途", "取了什么", "结果", "反馈")
-USAGE_RESULTS = {"成功", "部分", "失败", "小样"}
+USAGE_RESULTS = {"成功", "部分", "失败", "小样", "未评"}
+USAGE_VERIFIED = {"user", "test"}
 USAGE_TRIAL_PREFIXES = ("迁移小样", "小样")
 USAGE_ISSUE_RE = re.compile(r"〔问题[：:]\s*([^〕]*?)\s*〕")
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 STATS_RE = re.compile(r"统计：共\s*(\d+)\s*张卡（stable\s*(\d+)\s*/\s*proven\s*(\d+)\s*/\s*draft\s*(\d+)）")
 VAGUE_SUMMARY_RE = re.compile(r"^(好看|高级|有质感|漂亮|不错|很赞|舒服)[。.!！]*$")
+README_STATS_RE = re.compile(r"<!-- stats:start -->\n(.*?)\n<!-- stats:end -->", re.S)
 
 
 def parse_date(value):
@@ -280,6 +282,8 @@ def check_deep_card(path, vocab, vocab_groups, today, max_age, issues):
             i_project = col_index(u_header, "项目")
             i_purpose = col_index(u_header, "用途")
             i_result = col_index(u_header, "结果")
+            i_verified = col_index(u_header, "验证方式", "验证")
+            i_evidence = col_index(u_header, "证据")
             i_feedback = col_index(u_header, "反馈")
             for raw in u_rows:
                 if is_placeholder(raw):
@@ -291,7 +295,11 @@ def check_deep_card(path, vocab, vocab_groups, today, max_age, issues):
                     add(issues, "ERROR", row_subject, "日期不是 YYYY-MM-DD：{}".format(date_text or "（空）"))
                 result = cell(raw, i_result).strip("`")
                 if i_result is not None and result not in USAGE_RESULTS:
-                    add(issues, "ERROR", row_subject, "结果只能是 成功 / 部分 / 失败 / 小样：{}".format(result or "（空）"))
+                    add(issues, "ERROR", row_subject, "结果只能是 成功 / 部分 / 失败 / 小样 / 未评：{}".format(result or "（空）"))
+                verified = cell(raw, i_verified).strip("` ") if i_verified is not None else ""
+                evidence_text = cell(raw, i_evidence) if i_evidence is not None else ""
+                if result == "成功" and (verified not in USAGE_VERIFIED or not evidence_text.strip()):
+                    add(issues, "ERROR", row_subject, "结果=成功 但没有验证：需要 验证方式=user|test 且 证据 非空（未验证请改记 未评，或跑 feedback.py log 重记）")
                 feedback = cell(raw, i_feedback)
                 if i_feedback is not None and not feedback.strip():
                     add(issues, "WARN", row_subject, "反馈为空，写一句发生了什么")
@@ -306,18 +314,22 @@ def check_deep_card(path, vocab, vocab_groups, today, max_age, issues):
                     add(issues, "ERROR", subject, "use_count={} 与使用记录行数 {} 不一致（跑 python scripts/feedback.py reconcile 重算）".format(
                         meta.get("use_count"), len(usage_rows)))
                 if confidence == "proven":
-                    real = []
+                    ok_projects = set()
+                    fails = 0
                     for raw in usage_rows:
                         result = cell(raw, i_result).strip("`") if i_result is not None else ""
-                        project = cell(raw, i_project) if i_project is not None else ""
-                        purpose = cell(raw, i_purpose) if i_purpose is not None else ""
+                        project = cell(raw, i_project).strip() if i_project is not None else ""
+                        purpose = cell(raw, i_purpose).strip() if i_purpose is not None else ""
+                        verified = cell(raw, i_verified).strip("` ") if i_verified is not None else ""
+                        evidence_text = cell(raw, i_evidence) if i_evidence is not None else ""
                         if result == "小样" or project.startswith(USAGE_TRIAL_PREFIXES) or purpose.startswith(USAGE_TRIAL_PREFIXES):
                             continue
-                        real.append((project.strip(), result))
-                    ok_projects = {p for p, r in real if p and r == "成功"}
-                    fails = sum(1 for _, r in real if r == "失败")
+                        if result == "失败":
+                            fails += 1
+                        if result == "成功" and project and verified in USAGE_VERIFIED and evidence_text.strip():
+                            ok_projects.add(project)
                     if len(ok_projects) < 2 or fails:
-                        add(issues, "WARN", subject, "confidence=proven 但使用记录只有 {} 个不同真实项目的成功使用、失败 {} 条（proven 需 ≥2 个不同项目成功且无失败）".format(
+                        add(issues, "WARN", subject, "confidence=proven 但使用记录只有 {} 个不同真实项目的已验证成功、失败 {} 条（proven 需 ≥2 个不同项目经 user/test 验证成功且无失败）".format(
                             len(ok_projects), fails))
 
     return {"id": cid or path.stem, "meta": meta, "sections": sections}
@@ -597,6 +609,45 @@ def check_skill_refs(root, issues):
             add(issues, "WARN", "SKILL.md", "引用的文件不存在：{}".format(token))
 
 
+def build_readme_stats(index_text, cards, drafts, inbox_stats):
+    """Generate the README status table block so card counts are never hand-typed."""
+    counts = Counter(c["meta"].get("confidence", "") for c in cards.values())
+    ids = "、".join("`{}`".format(cid) for cid in sorted(cards)) or "—"
+    sections = split_sections(index_text)
+    _, recipe_rows = parse_table(sections.get("配方", ""))
+    recipes = len([r for r in recipe_rows if not is_placeholder(r)])
+    pitfalls_text = sections.get("已知坑", "")
+    pitfalls = len([
+        line for line in pitfalls_text.splitlines()
+        if line.strip().startswith("- ") and "暂无" not in line
+    ])
+    return "\n".join([
+        "| 维度 | 现状 |",
+        "|---|---|",
+        "| 深卡 | {} 张（stable {} / proven {} / draft {}）：{} |".format(
+            len(cards), counts.get("stable", 0), counts.get("proven", 0), counts.get("draft", 0), ids),
+        "| 轻卡 / 待学队列 / 配方 / 已知坑 | {} / {} / {} / {} |".format(
+            len(drafts), inbox_stats.get("inbox_pending", 0), recipes, pitfalls),
+        "| 体检 | `validate.py` 0 错误 0 警告；`audit_refs.py` 通过 |",
+        "| 配套 | 反馈学习闭环、项目级设计系统模板与体检、单文件离线画廊、核心脚本回归测试 |",
+        "| 迁移小样与参考截图 | 保存在 `../web-design-library-workspace/`，不在本仓库 |",
+    ])
+
+
+def check_readme(root, expected_block, issues):
+    path = root / "README.md"
+    if not path.exists():
+        add(issues, "WARN", "README.md", "README.md 不存在，无法核对卡片数量")
+        return
+    text = path.read_text(encoding="utf-8")
+    match = README_STATS_RE.search(text)
+    if not match:
+        add(issues, "WARN", "README.md", "缺少 <!-- stats:start --> ... <!-- stats:end --> 统计块（运行 python scripts/sync_readme.py 生成）")
+        return
+    if match.group(1).strip() != expected_block.strip():
+        add(issues, "ERROR", "README.md", "统计块与实际卡片/草稿/队列数量不一致（运行 python scripts/sync_readme.py 更新）")
+
+
 def validate(root, max_age, draft_max_age, inbox_max_age=14, today=None):
     today = today or datetime.date.today()
     ref = root / "references"
@@ -634,8 +685,11 @@ def validate(root, max_age, draft_max_age, inbox_max_age=14, today=None):
     inbox_stats = check_inbox(root, today, inbox_max_age, issues)
     check_vendor(root, issues)
     check_skill_refs(root, issues)
+    readme_block = build_readme_stats(index_text, cards, drafts, inbox_stats)
+    check_readme(root, readme_block, issues)
     stats = {"deep_cards": len(cards), "drafts": len(drafts)}
     stats.update(inbox_stats)
+    stats["readme_block"] = readme_block
     return issues, stats
 
 

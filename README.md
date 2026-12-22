@@ -36,7 +36,7 @@
 
 - **皮骨分离**：把参考网页拆成**皮**（配色、字体、质感、动效）与**骨**（结构、导航、信息层级、交互），只留下能迁移的规则，不存原样代码或截图。
 - **按用途和感觉找卡**：按 `scene` / `slot` 精确筛选，也可以直接描述感觉，例如「后台 表格 深色」「克制 排版」。
-- **越用越准**：每次套用都回填结果、反馈与问题标签，逐步沉淀出 `proven` 卡片、配方和已知坑。
+- **越用越准**：每次套用都回填结果、反馈与问题标签；生成后默认记为 `unrated`，只有用户确认或测试通过（带验证方式与证据）才算成功，`proven` 只统计已验证的真实项目成功。
 - **可验证**：每张深卡都要过质量三关和迁移小样；置信度（`confidence`）与证据完整度（`evidence`）分开记录。
 - **本地优先**：核心脚本只用 Python 标准库；单文件 [gallery.html](gallery.html) 离线可看，不依赖任何外部资源。
 - **跨页面复用**：既能单卡取骨换皮，也能把选中的规则固化成项目级设计系统（`design-system/`）。
@@ -58,8 +58,8 @@ flowchart LR
 ```
 
 - **学习模式**：看到一个好看的网页，走「抓取 → 拆解 → 质量三关 → 迁移小样 → 写深卡 → 更新索引」。
-- **应用模式**：要做页面时，先读口味档案与已知坑，再按用途/感觉选 1–3 张卡，写 Design Brief 后实现，最后回填使用记录。
-- **反馈闭环**：`feedback.py log` 记录使用，`review` 汇总，`reconcile` 对账，`promote` 在证据足够后升级置信度。
+- **应用模式**：要做页面时，先读口味档案与已知坑，再按用途/感觉或 `--id` 精确选 1–2 张卡；按任务分级控制流程（`quick` 直接改、`standard` 写 5 行内联 Brief、`deep` 才走完整五阶段与项目 DS），最后回填使用记录。
+- **反馈闭环**：`feedback.py log` 记录使用（默认 `unrated`，成功需 `--verified-by user|test --evidence`），`review` 汇总，`reconcile` 对账，`promote` 在证据足够后升级置信度；卡片与 index 原子写入，失败不留不一致。
 
 ## 快速开始
 
@@ -85,7 +85,7 @@ python scripts/gallery.py
 | 「学一下 https://ponytail.dev」 | 走学习模式：抓取 → 拆解 → 质量三关 → 迁移小样 → 写深卡 → 更新索引 |
 | 「这个好看，先记一下」 | 10 秒写一张轻卡到 `references/drafts.md` |
 | 「这几个链接先存着」 | 放进 `references/inbox.md` 队列 |
-| 「按深色科技风做个落地页」 | 选卡 → 读约束 → 写 Design Brief → 生成代码 → 回填使用记录 |
+| 「按深色科技风做个落地页」 | 选卡（感觉词检索或 `--id` 点名）→ 读约束 → 按任务分级写 Brief（`standard` 5 行内联 / `deep` 完整）→ 生成代码 → 回填使用记录（生成后先 `unrated`，确认后再记成功） |
 | 「库里有什么」「找后台表格的卡」 | 按用途/标签检索并展示 |
 | 「整理一下库」「体检」 | 跑校验、清理草稿与队列 |
 
@@ -132,7 +132,10 @@ python scripts/gallery.py
 ### 检索与设计系统
 
 ```bash
-# 按感觉检索
+# 精确选卡：--id 精确匹配 frontmatter id，不走关键词评分；找不到返回非零并列出相近 ID
+python scripts/query.py --id linear-landing --json
+
+# 按感觉检索（命中理由可解释，不代表用户点名了某张卡）
 python scripts/query.py "深色 克制 技术感"
 python scripts/query.py "落地页 深色" --scene landing
 python scripts/query.py --scene admin --slot table
@@ -141,15 +144,18 @@ python scripts/query.py --list
 # 设计旋钮：只对已命中的卡片再排序
 python scripts/query.py "深色 科技" --variance 3 --motion 2 --density 4
 
-# 机器可读输出：关键词查询、用途/标签筛选和 --list 都支持 --json
-python scripts/query.py "深色 科技" --json
+# 机器可读输出：--id、关键词查询、用途/标签筛选和 --list 都支持 --json
+python scripts/query.py --id ponytail-dev --json
 python scripts/query.py --scene landing --json
 
-# 导出设计令牌 / 写入项目设计系统
-python scripts/query.py "深色 科技" --tokens css
-python scripts/query.py "深色 科技" --tokens dtcg
-python scripts/query.py "深色 科技" --persist <项目根目录> -p "项目名" --page home
+# 导出设计令牌 / 写入项目设计系统脚手架（已有文件默认拒绝覆盖，确认覆盖加 --force）
+python scripts/query.py --id linear-landing --tokens css
+python scripts/query.py --id linear-landing --tokens dtcg
+python scripts/query.py --id linear-landing --tokens css --out tokens.css
+python scripts/query.py --id linear-landing --persist <项目根目录> -p "项目名" --page home
 ```
+
+`--persist` 生成的是设计系统**脚手架**（`MASTER.md`、`tokens`、`pages/<page>.md`），`COMPONENTS.md`、`UX-RULES.md` 与 Design Brief 仍需人工补齐，脚本会明确提示还缺什么。`--id` 与关键词同时出现时 `--id` 优先；归档卡片会明确标注且默认不参与导出（确需导出加 `--include-archived`）。
 
 ### 学习与体检
 
@@ -158,8 +164,9 @@ python scripts/query.py "深色 科技" --persist <项目根目录> -p "项目�
 python scripts/fetch_page.py <url> --out report.json
 python scripts/fetch_page.py <url> --render --screenshots shots/ --out report.json
 
-# 方法库体检、刷新画廊
+# 方法库体检、同步 README 统计块、刷新画廊
 python scripts/validate.py
+python scripts/sync_readme.py
 python scripts/gallery.py
 
 # 项目设计系统体检（MASTER / tokens / 页面继承 / 卡片引用）
@@ -176,10 +183,14 @@ python -m unittest discover -s tests -v
 ### 反馈闭环
 
 ```bash
-# 记录一次使用
-python scripts/feedback.py log ponytail-dev --project "项目名" --purpose "落地页首屏" --taken "取骨：一屏一个数字；皮换成暖色纸感" --result success --feedback "具体现象" --issue "问题标签"
+# 刚生成页面：默认 unrated，只记用过，不计入成功/proven
+python scripts/feedback.py log ponytail-dev --project "项目名" --purpose "落地页首屏" --taken "取骨：一屏一个数字；皮换成暖色纸感" --feedback "具体现象" --issue "问题标签"
 
-# 汇总、对账、在证据足够后升级
+# 用户明确确认或测试通过后，才记成功（必须带验证方式与证据）
+python scripts/feedback.py log ponytail-dev --project "项目名" --purpose "落地页首屏" --taken "取骨：一屏一个数字" --result success --verified-by user --evidence "用户确认已采用" --feedback "具体现象"
+python scripts/feedback.py log ponytail-dev --project "项目名" --purpose "落地页首屏" --taken "取骨：一屏一个数字" --result success --verified-by test --evidence "测试链接/验收记录" --feedback "具体现象"
+
+# 汇总、对账、在证据足够后升级（proven 只统计已验证的真实项目成功）
 python scripts/feedback.py review
 python scripts/feedback.py reconcile
 python scripts/feedback.py promote <card-id> --to proven
@@ -215,6 +226,7 @@ skinbone/
 │   ├── validate_project.py     # 项目设计系统体检
 │   ├── audit_refs.py           # 引用与 vendor 漂移审计
 │   ├── feedback.py             # 使用记录 log / review / reconcile / promote
+│   ├── sync_readme.py          # 同步 README 统计块
 │   └── gallery.py              # 生成画廊
 ├── tests/
 │   └── test_skinbone.py        # 核心脚本回归测试（unittest）
@@ -225,13 +237,15 @@ skinbone/
 
 ## 当前状态与路线图
 
+<!-- stats:start -->
 | 维度 | 现状 |
 |---|---|
-| 深卡 | 2 张：`linear-landing`（透明度阶梯 + 四步流程）、`ponytail-dev`（代码字形数字 + 章节式证据） |
+| 深卡 | 2 张（stable 2 / proven 0 / draft 0）：`linear-landing`、`ponytail-dev` |
 | 轻卡 / 待学队列 / 配方 / 已知坑 | 0 / 0 / 0 / 0 |
 | 体检 | `validate.py` 0 错误 0 警告；`audit_refs.py` 通过 |
 | 配套 | 反馈学习闭环、项目级设计系统模板与体检、单文件离线画廊、核心脚本回归测试 |
 | 迁移小样与参考截图 | 保存在 `../web-design-library-workspace/`，不在本仓库 |
+<!-- stats:end -->
 
 **接下来优先收录**（详见 [`references/index.md`](references/index.md) 的「研究重点」）：
 
@@ -242,7 +256,7 @@ skinbone/
 - `commerce`：产品购买与结账页面
 - `section`：`table` / `nav` / `toolbar` / `upload` / `empty-state` 模块
 
-> `landing` 已有 2 张，暂不作为新增重点；库还小，欢迎投喂真实网页。
+> `landing` 已有覆盖，暂不作为新增重点；库还小，欢迎投喂真实网页。高频场景缺口见 [`references/index.md`](references/index.md) 的「高频场景覆盖矩阵」。
 
 ## 参与贡献
 

@@ -28,7 +28,7 @@
 
 ## 研究重点（收录优先级）
 
-学习新网页时优先收集下列用途的卡；`landing` 已有 2 张，不再作为新增重点。
+学习新网页时优先收集下列用途的卡；`landing` 已有深色技术感卡片覆盖，不再作为新增重点（见下方覆盖矩阵）。
 
 | 类型 | 重点收录 | 对应字段 |
 |---|---|---|
@@ -38,6 +38,19 @@
 | docs | 技术文档网站 | `scene: docs` |
 | commerce | 产品购买与结账页面 | `scene: commerce` |
 | section | 表格、导航栏、工具栏、上传区域、空状态 | `type: section` + `slot: table / nav / toolbar / upload / empty-state` |
+
+## 高频场景覆盖矩阵
+
+先补不同场景，不再继续增加相似的深色科技落地页。每张新卡仍必须有迁移小样、适用/慎用场景和可追溯来源。
+
+| 场景 | 需要的卡 | 当前状态 | 必须覆盖的要点 |
+|---|---|---|---|
+| admin + table | `scene: admin` + `slot: table` | 缺卡 | 筛选、批量操作、空态、加载、错误 |
+| admin + form | `scene: admin` + `slot: form` | 缺卡 | 复杂表单、校验、危险操作 |
+| dashboard + stats | `scene: dashboard` + `slot: stats` | 缺卡 | 指标层级、图表、异常状态 |
+| app-ui + nav/toolbar | `scene: app-ui` + `slot: nav` / `toolbar` | 缺卡 | 专业工具工作台 |
+| docs + nav | `scene: docs` + `slot: nav` | 缺卡 | 文档导航、搜索、代码示例 |
+| commerce + pricing/form | `scene: commerce` + `slot: pricing` / `form` | 缺卡 | 购买与结账 |
 
 ## 卡片清单
 
