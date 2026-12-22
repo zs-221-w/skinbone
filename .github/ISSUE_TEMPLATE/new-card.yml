@@ -1,0 +1,95 @@
+name: "新增方法卡 / Propose a pattern card"
+description: "提议或直接提交一张深卡 / Propose a new deep card for the library"
+title: "[card] "
+labels: ["enhancement", "new-card"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before proposing, please read [CONTRIBUTING.md](https://github.com/zs-221-w/skinbone/blob/main/CONTRIBUTING.md),
+        [references/card-template.md](https://github.com/zs-221-w/skinbone/blob/main/references/card-template.md) and
+        [references/extraction-guide.md](https://github.com/zs-221-w/skinbone/blob/main/references/extraction-guide.md).
+        提交前请先阅读贡献指南、卡片模板与拆解指南。
+
+  - type: input
+    id: card-id
+    attributes:
+      label: "Card ID / 卡片 ID"
+      description: "Lowercase hyphenated slug, e.g. `dashboard-dense-table`"
+      placeholder: "dashboard-dense-table"
+    validations:
+      required: true
+
+  - type: input
+    id: source
+    attributes:
+      label: "Source URL & date / 来源链接与日期"
+      placeholder: "https://example.com (2026-12-22)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: type
+    attributes:
+      label: "Card type / 卡片类型"
+      options:
+        - "page / 整页方法"
+        - "section / 模块方法"
+    validations:
+      required: true
+
+  - type: input
+    id: scene
+    attributes:
+      label: "scene / 页面用途"
+      description: "Pick from the controlled vocabulary in references/index.md"
+      placeholder: "landing, admin, dashboard, docs, ..."
+    validations:
+      required: true
+
+  - type: input
+    id: slot
+    attributes:
+      label: "slot / 模块用途（仅 section 卡）"
+      placeholder: "nav, hero, table, toolbar, ..."
+    validations:
+      required: false
+
+  - type: textarea
+    id: rules
+    attributes:
+      label: "Transferable rules (≥2, imperative) / 可迁移规则（至少 2 条，祈使句）"
+      description: "Rules that still hold when the content topic changes. Separate Skin (visual) and Bone (structural)."
+      placeholder: "1. Bone: give every viewport one dominant number; ...\n2. Skin: reserve a single accent color for clickable elements; ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: boundaries
+    attributes:
+      label: "Good for / Avoid for / 适用场景与慎用场景"
+      placeholder: "Good for: data-dense ops consoles. Avoid for: marketing landing pages with long-form storytelling."
+    validations:
+      required: true
+
+  - type: textarea
+    id: transfer-sample
+    attributes:
+      label: "Transfer sample / 迁移小样"
+      description: "How did you test these rules on a different topic? What held, what broke?"
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: "Quality gates / 质量门槛"
+      options:
+        - label: "At least 2 transferable rules, not just 'nice colors' / 至少 2 条可迁移规则"
+          required: true
+        - label: "Distinct from existing cards in references/index.md (or merged into one) / 与已有卡不重复"
+          required: true
+        - label: "Source, date, Skin, Bone, good-for and avoid-for are all filled in / 来源、日期、皮、骨、适用与慎用齐全"
+          required: true
+        - label: "I tested a transfer sample on a different topic / 已做换题材迁移小样"
+          required: true

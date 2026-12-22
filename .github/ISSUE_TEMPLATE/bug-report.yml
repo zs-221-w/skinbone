@@ -1,0 +1,47 @@
+name: "脚本 / 文档问题 / Bug report"
+description: "Report a script error, broken link, or doc issue / 反馈脚本报错、坏链或文档问题"
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping keep skinbone healthy! / 感谢帮忙体检！
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: "Area / 涉及范围"
+      options:
+        - "scripts / 脚本"
+        - "docs / README & 文档"
+        - "gallery.html / 画廊"
+        - "references / 卡片与索引"
+        - "other / 其他"
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: "What happened? / 发生了什么？"
+      description: "Include the exact command or steps, and the full error output if possible."
+      placeholder: "python scripts/query.py --id ... -> ..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: "What did you expect? / 期望结果"
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: "Environment / 环境"
+      description: "OS, Python version, browser (if rendering/screenshots)"
+      placeholder: "Windows 11, Python 3.12, Edge"
+    validations:
+      required: false

@@ -399,5 +399,60 @@ class ReadmeConsistencyTests(unittest.TestCase):
             self.assertIn("sync_readme.py", issues[0]["message"])
 
 
+class BilingualDocsTests(unittest.TestCase):
+    def test_bilingual_readmes_link_each_other_and_same_card_counts(self):
+        zh = (ROOT / "README.md").read_text(encoding="utf-8")
+        en = (ROOT / "README.en.md").read_text(encoding="utf-8")
+        self.assertIn("README.en.md", zh)
+        self.assertIn("README.md", en)
+        for doc in (zh, en):
+            self.assertIn("CONTRIBUTING.md", doc)
+            self.assertIn("CODE_OF_CONDUCT.md", doc)
+            self.assertIn("[MIT License](LICENSE)", doc)
+        cards, _ = query.load_deep_cards(ROOT)
+        active = [card for card in cards if not card["archived"]]
+        match = validate.README_STATS_RE.search(en)
+        self.assertIsNotNone(match)
+        block = match.group(1)
+        self.assertIn("{} (".format(len(active)), block)
+        for card in active:
+            self.assertIn("`{}`".format(card["id"]), block)
+
+    def test_stale_english_readme_block_is_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "README.en.md").write_text(
+                "<!-- stats:start -->\nold counts\n<!-- stats:end -->\n", encoding="utf-8")
+            issues = []
+            validate.check_readme_en(Path(tmp), "new block", issues)
+            self.assertEqual(1, len(issues))
+            self.assertEqual("ERROR", issues[0]["level"])
+            self.assertIn("sync_readme.py", issues[0]["message"])
+        with tempfile.TemporaryDirectory() as tmp:
+            issues = []
+            validate.check_readme_en(Path(tmp), "new block", issues)
+            self.assertEqual([], issues)
+
+    def test_github_community_files_present(self):
+        files = [
+            "LICENSE",
+            "CONTRIBUTING.md",
+            "CODE_OF_CONDUCT.md",
+            ".github/PULL_REQUEST_TEMPLATE.md",
+            ".github/ISSUE_TEMPLATE/config.yml",
+            ".github/ISSUE_TEMPLATE/feed-a-site.yml",
+            ".github/ISSUE_TEMPLATE/new-card.yml",
+            ".github/ISSUE_TEMPLATE/bug-report.yml",
+        ]
+        for rel in files:
+            self.assertTrue((ROOT / rel).is_file(), rel)
+        contributing = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+        self.assertIn("## English", contributing)
+        self.assertIn("## 简体中文", contributing)
+        for name in ("feed-a-site.yml", "new-card.yml", "bug-report.yml"):
+            text = (ROOT / ".github" / "ISSUE_TEMPLATE" / name).read_text(encoding="utf-8")
+            self.assertIn("name:", text)
+            self.assertIn("body:", text)
+
+
 if __name__ == "__main__":
     unittest.main()

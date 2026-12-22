@@ -5,10 +5,10 @@ Usage:
     python audit_refs.py [--skill-root DIR] [--vendor-drift] [--installed-dir DIR] [--json]
 
 Checks:
-  1. Internal paths mentioned in SKILL.md / README.md / references/*.md /
-     templates/*.md (references/..., scripts/..., templates/..., vendor/...,
-     evals/..., assets/... plus root files SKILL.md / README.md / gallery.html)
-     exist on disk.
+  1. Internal paths mentioned in SKILL.md / README.md / README.en.md /
+     CONTRIBUTING.md / CODE_OF_CONDUCT.md / references/*.md / templates/*.md /
+     .github/PULL_REQUEST_TEMPLATE.md (references/..., scripts/..., templates/...,
+     vendor/..., evals/..., assets/... plus root files) exist on disk.
   2. Relative markdown links in those docs resolve (relative to the file or
      to the skill root).
   3. Every scripts/*.py compiles.
@@ -39,7 +39,9 @@ from query import load_index, out, parse_frontmatter
 PREFIX_RE = re.compile(
     r"(?<![/\\:.\w])((?:references|scripts|templates|vendor|evals|assets)/[\w./\u4e00-\u9fff-]+)"
 )
-ROOT_FILE_RE = re.compile(r"(?<![/\\:.\w])(SKILL\.md|README\.md|gallery\.html)")
+ROOT_FILE_RE = re.compile(
+    r"(?<![/\\:.\w])(SKILL\.md|README\.en\.md|README\.md|CONTRIBUTING\.md|CODE_OF_CONDUCT\.md|LICENSE|gallery\.html)"
+)
 MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 SKIP_PATH_CHARS = set("<>*{}")
 
@@ -53,7 +55,14 @@ def line_of(text, pos):
 
 
 def doc_files(root):
-    files = [root / "SKILL.md", root / "README.md"]
+    files = [
+        root / "SKILL.md",
+        root / "README.md",
+        root / "README.en.md",
+        root / "CONTRIBUTING.md",
+        root / "CODE_OF_CONDUCT.md",
+        root / ".github" / "PULL_REQUEST_TEMPLATE.md",
+    ]
     for sub in ("references", "templates"):
         base = root / sub
         if base.is_dir():

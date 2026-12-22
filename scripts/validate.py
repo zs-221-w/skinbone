@@ -609,10 +609,9 @@ def check_skill_refs(root, issues):
             add(issues, "WARN", "SKILL.md", "引用的文件不存在：{}".format(token))
 
 
-def build_readme_stats(index_text, cards, drafts, inbox_stats):
-    """Generate the README status table block so card counts are never hand-typed."""
+def _stats_counts(index_text, cards, drafts, inbox_stats):
+    """Shared counts for both the Chinese and English README status blocks."""
     counts = Counter(c["meta"].get("confidence", "") for c in cards.values())
-    ids = "、".join("`{}`".format(cid) for cid in sorted(cards)) or "—"
     sections = split_sections(index_text)
     _, recipe_rows = parse_table(sections.get("配方", ""))
     recipes = len([r for r in recipe_rows if not is_placeholder(r)])
@@ -621,6 +620,13 @@ def build_readme_stats(index_text, cards, drafts, inbox_stats):
         line for line in pitfalls_text.splitlines()
         if line.strip().startswith("- ") and "暂无" not in line
     ])
+    return counts, recipes, pitfalls
+
+
+def build_readme_stats(index_text, cards, drafts, inbox_stats):
+    """Generate the README status table block so card counts are never hand-typed."""
+    counts, recipes, pitfalls = _stats_counts(index_text, cards, drafts, inbox_stats)
+    ids = "、".join("`{}`".format(cid) for cid in sorted(cards)) or "—"
     return "\n".join([
         "| 维度 | 现状 |",
         "|---|---|",
@@ -634,18 +640,40 @@ def build_readme_stats(index_text, cards, drafts, inbox_stats):
     ])
 
 
-def check_readme(root, expected_block, issues):
-    path = root / "README.md"
+def build_readme_stats_en(index_text, cards, drafts, inbox_stats):
+    """Generate the English README status table block from the same data."""
+    counts, recipes, pitfalls = _stats_counts(index_text, cards, drafts, inbox_stats)
+    ids = ", ".join("`{}`".format(cid) for cid in sorted(cards)) or "—"
+    return "\n".join([
+        "| Dimension | Current state |",
+        "|---|---|",
+        "| Deep cards | {} (stable {} / proven {} / draft {}): {} |".format(
+            len(cards), counts.get("stable", 0), counts.get("proven", 0), counts.get("draft", 0), ids),
+        "| Light cards / Queue / Recipes / Known pitfalls | {} / {} / {} / {} |".format(
+            len(drafts), inbox_stats.get("inbox_pending", 0), recipes, pitfalls),
+        "| Validation | `validate.py` 0 errors 0 warnings; `audit_refs.py` passes |",
+        "| Tooling | Feedback loop, project-level design system templates & validation, single-file offline gallery, core regression tests |",
+        "| Transfer samples & reference screenshots | Stored in `../web-design-library-workspace/`, outside this repo |",
+    ])
+
+
+def check_readme(root, expected_block, issues, filename="README.md"):
+    path = root / filename
     if not path.exists():
-        add(issues, "WARN", "README.md", "README.md 不存在，无法核对卡片数量")
+        add(issues, "WARN", filename, "{} 不存在，无法核对卡片数量".format(filename))
         return
     text = path.read_text(encoding="utf-8")
     match = README_STATS_RE.search(text)
     if not match:
-        add(issues, "WARN", "README.md", "缺少 <!-- stats:start --> ... <!-- stats:end --> 统计块（运行 python scripts/sync_readme.py 生成）")
+        add(issues, "WARN", filename, "缺少 <!-- stats:start --> ... <!-- stats:end --> 统计块（运行 python scripts/sync_readme.py 生成）")
         return
     if match.group(1).strip() != expected_block.strip():
-        add(issues, "ERROR", "README.md", "统计块与实际卡片/草稿/队列数量不一致（运行 python scripts/sync_readme.py 更新）")
+        add(issues, "ERROR", filename, "统计块与实际卡片/草稿/队列数量不一致（运行 python scripts/sync_readme.py 更新）")
+
+
+def check_readme_en(root, expected_block, issues):
+    if (root / "README.en.md").exists():
+        check_readme(root, expected_block, issues, filename="README.en.md")
 
 
 def validate(root, max_age, draft_max_age, inbox_max_age=14, today=None):
@@ -686,10 +714,13 @@ def validate(root, max_age, draft_max_age, inbox_max_age=14, today=None):
     check_vendor(root, issues)
     check_skill_refs(root, issues)
     readme_block = build_readme_stats(index_text, cards, drafts, inbox_stats)
+    readme_block_en = build_readme_stats_en(index_text, cards, drafts, inbox_stats)
     check_readme(root, readme_block, issues)
+    check_readme_en(root, readme_block_en, issues)
     stats = {"deep_cards": len(cards), "drafts": len(drafts)}
     stats.update(inbox_stats)
     stats["readme_block"] = readme_block
+    stats["readme_block_en"] = readme_block_en
     return issues, stats
 
 

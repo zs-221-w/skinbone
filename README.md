@@ -10,6 +10,11 @@
 [![Agent Skill](https://img.shields.io/badge/Agent-Skill-6f42c1?style=flat-square)](SKILL.md)
 [![Offline Gallery](https://img.shields.io/badge/Gallery-offline-1f883d?style=flat-square&logo=html5&logoColor=white)](gallery.html)
 [![GitHub stars](https://img.shields.io/github/stars/zs-221-w/skinbone?style=flat-square&logo=github&label=Stars&color=0969DA)](https://github.com/zs-221-w/skinbone/stargazers)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-1f883d?style=flat-square)](CONTRIBUTING.md)
+[![Issues](https://img.shields.io/github/issues/zs-221-w/skinbone?style=flat-square)](https://github.com/zs-221-w/skinbone/issues)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
+
+**语言 / Language：** [简体中文](README.md) · [English](README.en.md)
 
 </div>
 
@@ -203,8 +208,13 @@ python scripts/feedback.py promote <card-id> --to proven
 ```text
 skinbone/
 ├── SKILL.md                    # 技能入口与五阶段工作流
-├── README.md                   # 本文件
+├── README.md                   # 本文件（简体中文）
+├── README.en.md                # English README
+├── CONTRIBUTING.md             # 双语贡献指南
+├── CODE_OF_CONDUCT.md          # 双语社区行为准则
+├── LICENSE                     # MIT License
 ├── gallery.html                # 生成的单文件离线画廊（改库后重跑 gallery.py）
+├── .github/                    # Issue / PR 模板
 ├── evals/evals.json            # 场景评测用例
 ├── references/
 │   ├── index.md                # 词表 + 深卡索引 + 配方 + 已知坑
@@ -260,7 +270,16 @@ skinbone/
 
 ## 参与贡献
 
-欢迎通过 Issue 和 Pull Request 一起补全方法库、改进脚本或文档。
+欢迎所有人一起补全方法库、改进脚本、翻译文档或分享真实项目的使用经验。完整指引见 [`CONTRIBUTING.md`](CONTRIBUTING.md)，参与前请阅读 [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)。
+
+| 想做的事 | 入口 |
+|---|---|
+| 发现好看的网页、暂时没时间拆解 | [投喂网页 Issue](https://github.com/zs-221-w/skinbone/issues/new?template=feed-a-site.yml) |
+| 想新增一张深卡 | [新增方法卡 Issue](https://github.com/zs-221-w/skinbone/issues/new?template=new-card.yml) |
+| 脚本报错或文档有问题 | [Bug 反馈 Issue](https://github.com/zs-221-w/skinbone/issues/new?template=bug-report.yml) |
+| 提交卡片、代码或文档 | Fork → 建分支 → PR（见 [`CONTRIBUTING.md`](CONTRIBUTING.md)） |
+
+快速步骤：
 
 1. Fork 本仓库，新建分支，例如 `feat/add-dashboard-card`。
 2. 新增或修改卡片前，先读 [`SKILL.md`](SKILL.md) 和 [`references/card-template.md`](references/card-template.md)，遵守受控词表、质量三关和迁移小样。
@@ -275,7 +294,7 @@ python scripts/gallery.py
 python -m unittest discover -s tests -v
 ```
 
-提交信息建议沿用 `feat:` / `fix:` / `docs:` / `refactor:` 前缀（参考 `git log`）。如果只是发现了一张好看的网页、还没有时间拆解，也可以先开 Issue 丢进队列。
+提交信息建议沿用 `feat:` / `fix:` / `docs:` / `refactor:` 前缀（参考 `git log`）。如果只是发现了一张好看的网页、还没有时间拆解，开个 Issue 丢进队列也算实实在在的贡献。
 
 ## 已知限制
 
@@ -286,7 +305,7 @@ python -m unittest discover -s tests -v
 
 ## 许可证与第三方内容
 
-本仓库目前未单独声明根级开源许可证；若计划再分发、修改或商用，请先与维护者确认。
+本仓库采用 [MIT License](LICENSE)，欢迎使用、修改、再分发与商用（保留版权与许可声明即可）。
 
 - `vendor/frontend-design/` 随附 [Apache License 2.0](vendor/frontend-design/LICENSE.txt)。
 - `vendor/ui-ux-pro-max/` 及其他第三方内容的版本、来源、同步日期与树哈希记录在 [`vendor/versions.md`](vendor/versions.md)，各自遵循原始项目的许可。
@@ -297,6 +316,6 @@ python -m unittest discover -s tests -v
 
 **皮骨分离：皮是视觉层，骨是结构层。套用时默认取骨换皮，也可以借骨不抄皮。**
 
-如果 skinbone 帮你少走了一点设计弯路，欢迎点个 Star，或者投喂一个你觉得好看的网页。
+如果 skinbone 帮你少走了一点设计弯路，欢迎点个 Star、投喂一个你觉得好看的网页，或者开个 PR 一起把它做大。
 
 </div>

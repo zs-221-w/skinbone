@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "Contributing guide / 贡献指南"
+    url: "https://github.com/zs-221-w/skinbone/blob/main/CONTRIBUTING.md"
+    about: "How to feed a page, propose a card, or open a pull request / 如何投喂网页、新增卡片或提 PR"

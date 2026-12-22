@@ -1,0 +1,65 @@
+name: "投喂网页 / Feed a website"
+description: "发现好看的网页，先入队，不用自己拆解 / Queue a great page, no decomposition needed"
+title: "[site] "
+labels: ["feed-a-site"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for feeding skinbone! / 感谢投喂！
+        Drop a URL and one line about what caught your eye — no need to write a full card.
+        留下链接和一句话观察即可，不用自己拆解；维护者或其他贡献者会接着学。
+
+  - type: input
+    id: url
+    attributes:
+      label: "URL / 网页链接"
+      description: "Public http/https page (login-walled or internal pages can be described instead)"
+      placeholder: "https://example.com"
+    validations:
+      required: true
+
+  - type: textarea
+    id: observation
+    attributes:
+      label: "What makes it worth learning? / 它好在哪里？"
+      description: "What does it do structurally or visually? Avoid vague praise like 'looks premium'."
+      placeholder: "Uses an opacity ladder instead of color to signal hierarchy; one dominant number per viewport."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: scene
+    attributes:
+      label: "Page type (optional) / 页面用途（可选）"
+      options:
+        - "not sure / 不确定"
+        - "landing"
+        - "website"
+        - "app-ui"
+        - "admin"
+        - "dashboard"
+        - "docs"
+        - "content"
+        - "commerce"
+        - "portfolio"
+        - "auth"
+        - "pricing"
+    validations:
+      required: false
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: "Extra notes / 补充（可选）"
+      description: "Screenshots, specific sections, device info, or why it inspired you."
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: "Quick check / 快速确认"
+      options:
+        - label: "This is a public page I have the right to reference / 这是可公开引用的页面"
+          required: true
